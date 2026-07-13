@@ -44,6 +44,5 @@ spotless {
         cleanthat().sourceCompatibility("1.25")
         googleJavaFormat()
         formatAnnotations()
-        licenseHeader($$"/* (C) $YEAR */")
     }
 }
