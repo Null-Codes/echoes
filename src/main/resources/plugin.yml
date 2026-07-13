@@ -1,0 +1,44 @@
+name: Echoes
+version: ${version}
+main: com.null_codes.echoes.EchoesPlugin
+api-version: '1.21'
+author: Null_Codes
+description: Atmospheric world memory echoes
+
+permissions:
+  echoes.use:
+    description: Allows basic Echoes commands.
+    default: true
+  echoes.discover:
+    description: Allows discovering echoes in the world.
+    default: true
+  echoes.replay:
+    description: Allows replaying echoes.
+    default: true
+  echoes.toggle:
+    description: Allows toggling personal echo discovery effects.
+    default: true
+  echoes.admin:
+    description: Allows all Echoes admin actions.
+    default: op
+    children:
+      echoes.admin.list: true
+      echoes.admin.inspect: true
+      echoes.admin.teleport: true
+      echoes.admin.delete: true
+      echoes.admin.reload: true
+  echoes.admin.list:
+    description: Allows listing stored echoes.
+    default: op
+  echoes.admin.inspect:
+    description: Allows inspecting stored echoes.
+    default: op
+  echoes.admin.teleport:
+    description: Allows teleporting to stored echoes.
+    default: op
+  echoes.admin.delete:
+    description: Allows deleting stored echoes.
+    default: op
+  echoes.admin.reload:
+    description: Allows reloading Echoes configuration.
+    default: op

@@ -1,0 +1,126 @@
+recording:
+  enabled: true
+  interval-ticks: 5
+  duration-seconds: 15
+
+database:
+  file: echoes.db
+
+echoes:
+  enabled: true
+  death:
+    enabled: true
+    create-for-pvp: true
+    create-for-pve: true
+    create-for-environmental: true
+    pvp-attribution-seconds: 10
+    minimum-replay-frames: 3
+  cooldowns:
+    per-player-seconds: 60
+  limits:
+    max-active-global: 10000
+    max-active-per-chunk: 5
+    max-created-per-player-per-hour: 20
+    # Supported: reject-new, remove-oldest. Global remove-oldest uses the oldest active cached Echo.
+    overflow-strategy: reject-new
+  expiration:
+    enabled: true
+    # Zero days means the Echo never expires.
+    default-days: 30
+    pvp-days: 60
+    pve-days: 30
+    environmental-days: 14
+    admin-created-days: 0
+    cleanup-interval-minutes: 30
+  worlds:
+    # Supported: denylist, allowlist. Entries may be world names or UUID strings.
+    mode: denylist
+    allowlist: []
+    denylist: []
+
+discovery:
+  enabled: true
+  radius-blocks: 24.0
+  check-interval-ticks: 40
+
+ambient:
+  enabled: true
+  interval-ticks: 100
+  radius-blocks: 32.0
+  chance: 0.35
+  particle: soul_fire_flame
+  particle-count: 4
+  sound: block.amethyst_block.chime
+  sound-chance: 0.18
+  sound-volume: 0.35
+  sound-pitch: 1.45
+
+replay:
+  enabled: true
+  max-global-sessions: 20
+  one-session-per-player: true
+  # If false, starting another replay while one is active rejects the new replay.
+  replace-existing-session: true
+  ticks-per-frame: 1
+  playback:
+    ticks-per-frame: 1
+    speed: 1.0
+  auto-stop-on-disconnect: true
+  auto-stop-on-world-change: true
+  allow-dead-viewers: false
+  # Zero disables distance checks during replay.
+  max-distance-blocks: 0.0
+  # Legacy particle keys are still supported.
+  particle: SOUL_FIRE_FLAME
+  particle-count: 2
+  label-format: "&7Echo of &f%victim%"
+
+ghost:
+  glowing: false
+  transparency: true
+  show-name: false
+
+particles:
+  enabled: true
+  # Supported themes: ghost, soul, battle, ancient, peaceful.
+  theme: ghost
+  intensity: 1.0
+
+audio:
+  enabled: true
+  volume: 1.0
+  pitch: 1.0
+
+limits:
+  # Legacy retention cutoff kept for migration compatibility. Explicit expires_at controls new Echoes.
+  retention-days: 30
+  max-active-echoes: 500
+  max-nearby-results: 8
+
+worlds:
+  # Legacy fallback. Prefer echoes.worlds above.
+  enabled-worlds: []
+  disabled-worlds: []
+
+messages:
+  prefix: "&8[&bEchoes&8]&r "
+  no-permission: "&cYou do not have permission to do that."
+  discovery: "&7You feel the world remember something nearby..."
+  toggle-on: "&7Echo discovery is now &aenabled&7."
+  toggle-off: "&7Echo discovery is now &cdisabled&7."
+  no-echoes-nearby: "&7No echoes are close enough to feel."
+  echo-not-found: "&cNo echo matched that id."
+  replay-started: "&7The echo begins to replay..."
+  replay-stopped: "&7The echo fades away."
+  replay-disabled: "&cReplay playback is disabled."
+  replay-already-active: "&cYou are already watching an echo."
+  replay-limit-reached: "&cToo many echoes are replaying right now."
+  replay-viewer-dead: "&cYou cannot replay echoes while dead."
+  replay-too-far: "&cYou are too far away to replay that echo."
+  replay-missing-world: "&cThat echo's world is not loaded."
+  admin-reloaded: "&aEchoes configuration reloaded."
+  admin-deleted: "&aEcho deleted."
+
+premium:
+  enabled: false
+  reserved: []

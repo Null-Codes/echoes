@@ -1,0 +1,18 @@
+package com.null_codes.echoes.replay;
+
+public enum ReplayCancellationReason {
+    VIEWER_REQUEST,
+    VIEWER_DISCONNECTED,
+    VIEWER_CHANGED_WORLD,
+    VIEWER_DEAD,
+    VIEWER_TOO_FAR,
+    ECHO_REMOVED,
+    SESSION_REPLACED,
+    LIMIT_REACHED,
+    INVALID_ECHO,
+    MISSING_WORLD,
+    WORLD_UNLOADED,
+    PLUGIN_DISABLE,
+    ERROR,
+    COMPLETED
+}
