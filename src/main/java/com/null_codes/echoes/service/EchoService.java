@@ -11,7 +11,7 @@ import com.null_codes.echoes.lifecycle.EchoDeletionResult;
 import com.null_codes.echoes.lifecycle.EchoDeletionStatus;
 import com.null_codes.echoes.model.Echo;
 import com.null_codes.echoes.model.EchoLocation;
-import com.null_codes.echoes.model.EchoType;
+
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -27,6 +27,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.logging.Level;
 import org.bukkit.Bukkit;
@@ -53,8 +54,8 @@ public final class EchoService {
     private final LongAdder deletionSuccesses = new LongAdder();
     private final LongAdder expirationDeletes = new LongAdder();
     private final LongAdder limitDeletes = new LongAdder();
-    private volatile int pendingCreations;
-    private volatile int pendingDeletions;
+    private final AtomicInteger pendingCreations = new AtomicInteger();
+    private final AtomicInteger pendingDeletions = new AtomicInteger();
     private BukkitTask cleanupTask;
     private boolean cleanupRunning;
 
@@ -99,19 +100,19 @@ public final class EchoService {
     }
 
     public CompletionStage<EchoCreationResult> create(EchoCreationRequest request) {
-        pendingCreations++;
+        pendingCreations.incrementAndGet();
         try {
             EchoCreationResult rejection = validate(request);
             if (rejection != null) {
                 count(rejection.status());
-                return CompletableFuture.completedFuture(rejection).whenComplete((ignored, throwable) -> pendingCreations--);
+                return CompletableFuture.completedFuture(rejection).whenComplete((ignored, throwable) -> pendingCreations.decrementAndGet());
             }
             CompletionStage<EchoCreationResult> overflow = resolveOverflow(request);
             if (overflow != null) {
                 return overflow.thenCompose(result -> result.status() == EchoCreationStatus.CREATED
                         ? create(request)
                         : CompletableFuture.completedFuture(result)
-                ).whenComplete((ignored, throwable) -> pendingCreations--);
+                ).whenComplete((ignored, _) -> pendingCreations.decrementAndGet());
             }
 
             long createdAt = System.currentTimeMillis();
@@ -156,9 +157,9 @@ public final class EchoService {
                         count(EchoCreationStatus.PERSISTENCE_FAILED);
                         return EchoCreationResult.rejected(EchoCreationStatus.PERSISTENCE_FAILED, "Could not save Echo.");
                     })
-                    .whenComplete((ignored, throwable) -> pendingCreations--);
+                    .whenComplete((ignored, throwable) -> pendingCreations.decrementAndGet());
         } catch (RuntimeException exception) {
-            pendingCreations--;
+            pendingCreations.decrementAndGet();
             plugin.getLogger().log(Level.SEVERE, "Unexpected Echo creation failure.", exception);
             count(EchoCreationStatus.INTERNAL_ERROR);
             return CompletableFuture.completedFuture(EchoCreationResult.rejected(EchoCreationStatus.INTERNAL_ERROR, "Internal creation error."));
@@ -169,7 +170,7 @@ public final class EchoService {
         if (!deleting.add(echoId)) {
             return CompletableFuture.completedFuture(EchoDeletionResult.failed(EchoDeletionStatus.ALREADY_DELETING, echoId, "Deletion already in progress."));
         }
-        pendingDeletions++;
+        pendingDeletions.incrementAndGet();
         replayPlaybackService.stopEcho(echoId);
         return databaseService.deleteEcho(echoId).thenCompose(deleted -> {
             CompletableFuture<EchoDeletionResult> result = new CompletableFuture<>();
@@ -200,7 +201,7 @@ public final class EchoService {
             return EchoDeletionResult.failed(EchoDeletionStatus.PERSISTENCE_FAILED, echoId, "Could not delete Echo from storage.");
         }).whenComplete((ignored, throwable) -> {
             deleting.remove(echoId);
-            pendingDeletions--;
+            pendingDeletions.decrementAndGet();
         });
     }
 
@@ -284,8 +285,8 @@ public final class EchoService {
 
     public String debugSummary() {
         return "active=" + echoes.size()
-                + ", pendingCreations=" + pendingCreations
-                + ", pendingDeletions=" + pendingDeletions
+                + ", pendingCreations=" + pendingCreations.get()
+                + ", pendingDeletions=" + pendingDeletions.get()
                 + ", created=" + creationCounters.get(EchoCreationStatus.CREATED).sum()
                 + ", expiredDeleted=" + expirationDeletes.sum()
                 + ", limitDeleted=" + limitDeletes.sum();
