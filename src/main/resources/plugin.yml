@@ -27,6 +27,16 @@ permissions:
       echoes.admin.teleport: true
       echoes.admin.delete: true
       echoes.admin.reload: true
+      echoes.admin.investigate: true
+      echoes.admin.investigate.replay: true
+      echoes.admin.investigate.teleport: true
+      echoes.admin.investigate.speed: true
+      echoes.admin.investigate.sensitive: true
+      echoes.admin.landmark: true
+      echoes.admin.landmark.create: true
+      echoes.admin.landmark.edit: true
+      echoes.admin.landmark.manage: true
+      echoes.admin.landmark.hidden: true
   echoes.admin.list:
     description: Allows listing stored echoes.
     default: op
@@ -41,4 +51,50 @@ permissions:
     default: op
   echoes.admin.reload:
     description: Allows reloading Echoes configuration.
+    default: op
+
+  echoes.admin.investigate:
+    description: Allows using investigation search and session commands.
+    default: op
+  echoes.admin.investigate.replay:
+    description: Allows replaying investigation results.
+    default: op
+  echoes.admin.investigate.teleport:
+    description: Allows teleporting to selected investigation echoes.
+    default: op
+  echoes.admin.investigate.speed:
+    description: Allows changing investigation replay speed.
+    default: op
+  echoes.admin.investigate.sensitive:
+    description: Allows viewing UUIDs and Echo metadata in investigation details.
+    default: op
+  echoes.memories.receive:
+    description: Allows receiving ambient memories while exploring.
+    default: true
+  echoes.memories.toggle:
+    description: Allows toggling personal ambient memory presentation.
+    default: true
+  echoes.memories.participants:
+    description: Allows seeing participant names in ambient memories when public names are hidden.
+    default: op
+  echoes.landmark.view:
+    description: Allows viewing public landmarks.
+    default: true
+  echoes.landmark.participants:
+    description: Allows seeing participant names in landmark history when public names are hidden.
+    default: op
+  echoes.admin.landmark:
+    description: Allows listing and inspecting landmarks.
+    default: op
+  echoes.admin.landmark.create:
+    description: Allows creating landmark candidates and active landmarks.
+    default: op
+  echoes.admin.landmark.edit:
+    description: Allows editing landmark metadata.
+    default: op
+  echoes.admin.landmark.manage:
+    description: Allows accepting, rejecting, hiding, and archiving landmarks.
+    default: op
+  echoes.admin.landmark.hidden:
+    description: Allows viewing hidden and archived landmarks.
     default: op

@@ -55,6 +55,19 @@ ambient:
   sound-volume: 0.35
   sound-pitch: 1.45
 
+
+landmarks:
+  enabled: true
+  # Automatic candidate scans are conservative and disabled by default; admins can create candidates manually.
+  automatic-candidates: false
+  auto-activate: false
+  maximum-radius-blocks: 96.0
+  discovery-radius-blocks: 64.0
+  entry-cooldown-seconds: 900
+  maximum-source-echoes: 12
+  cluster-window-seconds: 600
+  # Privacy: false anonymizes participants unless the viewer has echoes.landmark.participants.
+  public-participant-names: false
 replay:
   enabled: true
   max-global-sessions: 20
@@ -71,6 +84,32 @@ replay:
   # Zero disables distance checks during replay.
   max-distance-blocks: 0.0
   label-format: "&7Echo of &f%victim%"
+
+
+investigation:
+  enabled: true
+  max-concurrent-sessions: 20
+  # If false, starting another investigation while one is active keeps the existing session.
+  replace-existing-session: true
+  # Sessions expire after this many seconds without command interaction.
+  session-timeout-seconds: 900
+  # Maximum rows shown per search page. Lower values reduce chat spam and memory use.
+  search-page-size: 8
+  # Maximum Echo records loaded for one context replay dataset.
+  max-replay-records: 8
+  # Maximum search/context radius in blocks.
+  max-radius-blocks: 96.0
+  # Radius used when building replay context around a selected Echo.
+  replay-radius-blocks: 32.0
+  # Maximum allowed time window for investigation queries, in seconds.
+  max-time-window-seconds: 3600
+  # Time before and after the selected Echo included in context replay, in seconds.
+  replay-window-seconds: 120
+  default-playback-speed: 1.0
+  allowed-playback-speeds: [0.25, 0.5, 1.0, 2.0, 4.0, 8.0]
+  stop-on-world-change: true
+  # Blocks above the recorded location to check for a safe teleport spot.
+  safe-teleport-search-distance: 6
 
 ghost:
   glowing: false

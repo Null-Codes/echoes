@@ -1,6 +1,11 @@
 package com.null_codes.echoes.db;
 
 import com.null_codes.echoes.config.EchoesConfig;
+import com.null_codes.echoes.investigation.EchoQuery;
+import com.null_codes.echoes.investigation.EchoQueryResult;
+import com.null_codes.echoes.landmark.Landmark;
+import com.null_codes.echoes.landmark.LandmarkSource;
+import com.null_codes.echoes.landmark.LandmarkStatus;
 import com.null_codes.echoes.model.Echo;
 import com.null_codes.echoes.model.EchoLocation;
 import com.null_codes.echoes.model.EchoType;
@@ -33,7 +38,7 @@ import java.util.logging.Level;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class DatabaseService {
-  private static final int SCHEMA_VERSION = 3;
+  private static final int SCHEMA_VERSION = 4;
 
   private final JavaPlugin plugin;
   private ExecutorService executor;
@@ -180,6 +185,49 @@ public final class DatabaseService {
         .whenComplete((ignored, throwable) -> logFailure("load echoes", throwable));
   }
 
+  public CompletableFuture<EchoQueryResult> queryEchoes(EchoQuery query) {
+    return run(connection -> {
+          QuerySql sql = buildQuerySql(query);
+          List<Echo> echoes = new ArrayList<>();
+          try (PreparedStatement statement = connection.prepareStatement(sql.sql())) {
+            int parameter = 1;
+            for (Object value : sql.parameters()) {
+              if (value instanceof String string) {
+                statement.setString(parameter++, string);
+              } else if (value instanceof Long number) {
+                statement.setLong(parameter++, number);
+              } else if (value instanceof Double number) {
+                statement.setDouble(parameter++, number);
+              } else {
+                statement.setObject(parameter++, value);
+              }
+            }
+            try (ResultSet resultSet = statement.executeQuery()) {
+              while (resultSet.next()) {
+                try {
+                  echoes.add(readEcho(resultSet));
+                } catch (Exception exception) {
+                  plugin
+                      .getLogger()
+                      .log(
+                          Level.WARNING,
+                          "Skipped corrupt Echo record "
+                              + resultSet.getString("id")
+                              + " during investigation query.",
+                          exception);
+                }
+              }
+            }
+          }
+          boolean hasNext = echoes.size() > query.pageSize();
+          if (hasNext) {
+            echoes = new ArrayList<>(echoes.subList(0, query.pageSize()));
+          }
+          return new EchoQueryResult(query, echoes, hasNext);
+        })
+        .whenComplete((ignored, throwable) -> logFailure("query echoes", throwable));
+  }
+
   public CompletableFuture<Boolean> deleteEcho(UUID echoId) {
     return run(connection -> {
           try (PreparedStatement discoveries =
@@ -296,6 +344,91 @@ public final class DatabaseService {
         .whenComplete((ignored, throwable) -> logFailure("save player setting", throwable));
   }
 
+  public CompletableFuture<List<Landmark>> loadLandmarks() {
+    return run(connection -> {
+          List<Landmark> landmarks = new ArrayList<>();
+          String sql =
+              """
+                    SELECT id, display_name, world_uuid, world_name, x, y, z, radius, source, status,
+                           significance_score, created_at, history_start, history_end, source_echo_ids,
+                           summary, lore, admin_note, created_by, lore_locked, updated_at
+                    FROM landmarks
+                    WHERE status <> 'REJECTED'
+                    ORDER BY display_name ASC
+                    """;
+          try (PreparedStatement statement = connection.prepareStatement(sql);
+              ResultSet resultSet = statement.executeQuery()) {
+            while (resultSet.next()) {
+              landmarks.add(readLandmark(resultSet));
+            }
+          }
+          return landmarks;
+        })
+        .whenComplete((ignored, throwable) -> logFailure("load landmarks", throwable));
+  }
+
+  public CompletableFuture<Void> saveLandmark(Landmark landmark) {
+    return this.<Void>run(
+            connection -> {
+              String sql =
+                  """
+                    INSERT INTO landmarks (
+                        id, display_name, world_uuid, world_name, x, y, z, radius, source, status,
+                        significance_score, created_at, history_start, history_end, source_echo_ids,
+                        summary, lore, admin_note, created_by, lore_locked, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(id) DO UPDATE SET
+                        display_name = excluded.display_name,
+                        world_uuid = excluded.world_uuid,
+                        world_name = excluded.world_name,
+                        x = excluded.x,
+                        y = excluded.y,
+                        z = excluded.z,
+                        radius = excluded.radius,
+                        source = excluded.source,
+                        status = excluded.status,
+                        significance_score = excluded.significance_score,
+                        history_start = excluded.history_start,
+                        history_end = excluded.history_end,
+                        source_echo_ids = excluded.source_echo_ids,
+                        summary = excluded.summary,
+                        lore = excluded.lore,
+                        admin_note = excluded.admin_note,
+                        lore_locked = excluded.lore_locked,
+                        updated_at = excluded.updated_at
+                    """;
+              try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                EchoLocation center = landmark.center();
+                statement.setString(1, landmark.id().toString());
+                statement.setString(2, landmark.displayName());
+                statement.setString(3, center.worldId().toString());
+                statement.setString(4, center.worldName());
+                statement.setDouble(5, center.x());
+                statement.setDouble(6, center.y());
+                statement.setDouble(7, center.z());
+                statement.setDouble(8, landmark.radius());
+                statement.setString(9, landmark.source().name());
+                statement.setString(10, landmark.status().name());
+                statement.setDouble(11, landmark.significanceScore());
+                statement.setLong(12, landmark.createdAtMillis());
+                statement.setLong(13, landmark.historyStartMillis());
+                statement.setLong(14, landmark.historyEndMillis());
+                statement.setString(15, serializeUuidList(landmark.sourceEchoIds()));
+                statement.setString(16, landmark.summary());
+                statement.setString(17, landmark.lore());
+                statement.setString(18, landmark.adminNote());
+                statement.setString(
+                    19, landmark.createdBy() == null ? null : landmark.createdBy().toString());
+                statement.setInt(20, landmark.loreLocked() ? 1 : 0);
+                statement.setLong(21, landmark.updatedAtMillis());
+                statement.executeUpdate();
+              }
+              return null;
+            })
+        .whenComplete(
+            (ignored, throwable) -> logFailure("save landmark " + landmark.id(), throwable));
+  }
+
   public void shutdown() {
     if (executor != null) {
       executor.shutdown();
@@ -384,6 +517,34 @@ public final class DatabaseService {
                         updated_at INTEGER NOT NULL
                     )
                     """);
+      statement.execute(
+          """
+                    CREATE TABLE IF NOT EXISTS landmarks (
+                        id TEXT PRIMARY KEY,
+                        display_name TEXT NOT NULL,
+                        world_uuid TEXT NOT NULL,
+                        world_name TEXT NOT NULL,
+                        x REAL NOT NULL,
+                        y REAL NOT NULL,
+                        z REAL NOT NULL,
+                        radius REAL NOT NULL,
+                        source TEXT NOT NULL,
+                        status TEXT NOT NULL,
+                        significance_score REAL NOT NULL,
+                        created_at INTEGER NOT NULL,
+                        history_start INTEGER NOT NULL,
+                        history_end INTEGER NOT NULL,
+                        source_echo_ids TEXT NOT NULL DEFAULT '',
+                        summary TEXT NOT NULL DEFAULT '',
+                        lore TEXT NOT NULL DEFAULT '',
+                        admin_note TEXT NOT NULL DEFAULT '',
+                        created_by TEXT,
+                        lore_locked INTEGER NOT NULL DEFAULT 0,
+                        updated_at INTEGER NOT NULL
+                    )
+                    """);
+      statement.execute("CREATE INDEX IF NOT EXISTS idx_landmarks_world ON landmarks(world_uuid)");
+      statement.execute("CREATE INDEX IF NOT EXISTS idx_landmarks_status ON landmarks(status)");
       statement.execute("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)");
     }
 
@@ -460,6 +621,128 @@ public final class DatabaseService {
         resultSet.getInt("playback_count"));
   }
 
+  private Landmark readLandmark(ResultSet resultSet) throws SQLException {
+    EchoLocation center =
+        new EchoLocation(
+            UUID.fromString(resultSet.getString("world_uuid")),
+            resultSet.getString("world_name"),
+            resultSet.getDouble("x"),
+            resultSet.getDouble("y"),
+            resultSet.getDouble("z"),
+            0.0F,
+            0.0F);
+    String createdByValue = resultSet.getString("created_by");
+    return new Landmark(
+        UUID.fromString(resultSet.getString("id")),
+        resultSet.getString("display_name"),
+        center,
+        resultSet.getDouble("radius"),
+        LandmarkSource.valueOf(resultSet.getString("source")),
+        LandmarkStatus.valueOf(resultSet.getString("status")),
+        resultSet.getDouble("significance_score"),
+        resultSet.getLong("created_at"),
+        resultSet.getLong("history_start"),
+        resultSet.getLong("history_end"),
+        deserializeUuidList(resultSet.getString("source_echo_ids")),
+        resultSet.getString("summary"),
+        resultSet.getString("lore"),
+        resultSet.getString("admin_note"),
+        createdByValue == null ? null : UUID.fromString(createdByValue),
+        resultSet.getInt("lore_locked") != 0,
+        resultSet.getLong("updated_at"));
+  }
+
+  private String serializeUuidList(List<UUID> values) {
+    return values.stream().map(UUID::toString).collect(java.util.stream.Collectors.joining(","));
+  }
+
+  private List<UUID> deserializeUuidList(String value) {
+    if (value == null || value.isBlank()) {
+      return List.of();
+    }
+    List<UUID> ids = new ArrayList<>();
+    for (String token : value.split(",")) {
+      if (!token.isBlank()) {
+        ids.add(UUID.fromString(token.trim()));
+      }
+    }
+    return ids;
+  }
+
+  private QuerySql buildQuerySql(EchoQuery query) {
+    StringBuilder sql =
+        new StringBuilder(
+            """
+              SELECT id, type, theme, world_uuid, world_name, x, y, z, yaw, pitch,
+                     victim_uuid, victim_name, killer_uuid, killer_name, created_at, expires_at,
+                     frames, metadata, discovery_count, playback_count
+              FROM echoes
+              WHERE 1 = 1
+              """);
+    List<Object> parameters = new ArrayList<>();
+    if (query.playerToken() != null) {
+      sql.append(
+          """
+           AND (
+             lower(victim_name) LIKE ? ESCAPE '\\'
+             OR lower(killer_name) LIKE ? ESCAPE '\\'
+             OR lower(victim_uuid) LIKE ? ESCAPE '\\'
+             OR lower(COALESCE(killer_uuid, '')) LIKE ? ESCAPE '\\'
+           )
+          """);
+      String token = "%" + escapeLike(query.playerToken()) + "%";
+      parameters.add(token);
+      parameters.add(token);
+      parameters.add(token);
+      parameters.add(token);
+    }
+    if (query.worldToken() != null) {
+      sql.append(
+          " AND (lower(world_name) LIKE ? ESCAPE '\\' OR lower(world_uuid) LIKE ? ESCAPE '\\')");
+      String token = "%" + escapeLike(query.worldToken()) + "%";
+      parameters.add(token);
+      parameters.add(token);
+    }
+    if (query.type() != null) {
+      sql.append(" AND type = ?");
+      parameters.add(query.type().name());
+    }
+    if (query.fromMillis() != null) {
+      sql.append(" AND created_at >= ?");
+      parameters.add(query.fromMillis());
+    }
+    if (query.toMillis() != null) {
+      sql.append(" AND created_at <= ?");
+      parameters.add(query.toMillis());
+    }
+    if (query.hasRadius()) {
+      sql.append(
+          """
+           AND world_uuid = ?
+           AND ((x - ?) * (x - ?) + (y - ?) * (y - ?) + (z - ?) * (z - ?)) <= ?
+          """);
+      double radiusSquared = query.radiusBlocks() * query.radiusBlocks();
+      parameters.add(query.radiusWorldId().toString());
+      parameters.add(query.radiusX());
+      parameters.add(query.radiusX());
+      parameters.add(query.radiusY());
+      parameters.add(query.radiusY());
+      parameters.add(query.radiusZ());
+      parameters.add(query.radiusZ());
+      parameters.add(radiusSquared);
+    }
+    String direction = query.sortDirection() == EchoQuery.SortDirection.ASCENDING ? "ASC" : "DESC";
+    sql.append(" ORDER BY created_at ").append(direction).append(", id ").append(direction);
+    sql.append(" LIMIT ? OFFSET ?");
+    parameters.add((long) query.pageSize() + 1L);
+    parameters.add((long) (query.page() - 1) * query.pageSize());
+    return new QuerySql(sql.toString(), parameters);
+  }
+
+  private String escapeLike(String value) {
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+  }
+
   private String serializeMetadata(Map<String, String> metadata) throws IOException {
     Properties properties = new Properties();
     metadata.forEach(properties::setProperty);
@@ -486,6 +769,8 @@ public final class DatabaseService {
       plugin.getLogger().log(Level.SEVERE, "Failed to " + action + ".", throwable);
     }
   }
+
+  private record QuerySql(String sql, List<Object> parameters) {}
 
   @FunctionalInterface
   private interface DatabaseOperation<T> {

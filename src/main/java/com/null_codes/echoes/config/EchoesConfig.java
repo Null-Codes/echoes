@@ -1,8 +1,10 @@
 package com.null_codes.echoes.config;
 
+import com.null_codes.echoes.ambient.AmbientMemorySettings;
 import com.null_codes.echoes.model.EchoLocation;
 import com.null_codes.echoes.model.EchoType;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -57,6 +59,50 @@ public final class EchoesConfig {
   private String replayLabelFormat;
   private int maxNearbyResults;
 
+  private boolean ambientMemoriesEnabled;
+  private int ambientMemoryMinimumAgeSeconds;
+  private int ambientMemoryMaximumAgeDays;
+  private double ambientMemoryMinimumScore;
+  private double ambientTraceThreshold;
+  private double ambientMemoryThreshold;
+  private double ambientMajorThreshold;
+  private double ambientHistoricThreshold;
+  private int ambientMemoryMovementThresholdBlocks;
+  private int ambientMemoryCandidateLimit;
+  private int ambientMemoryClusterSeconds;
+  private int ambientMemoryRediscoveryCooldownSeconds;
+  private int ambientMemoryPlayerCooldownSeconds;
+  private int ambientMemoryRecentLimit;
+  private int ambientMemoryPresentationSeconds;
+  private boolean ambientMemoryTextEnabled;
+  private boolean ambientMemorySoundEnabled;
+  private boolean ambientMemoryParticlesEnabled;
+  private boolean ambientPublicParticipantNames;
+
+  private boolean landmarksEnabled;
+  private boolean landmarkAutomaticCandidates;
+  private boolean landmarkAutoActivate;
+  private double landmarkMaximumRadius;
+  private double landmarkDiscoveryRadius;
+  private int landmarkEntryCooldownSeconds;
+  private int landmarkMaxSourceEchoes;
+  private int landmarkClusterWindowSeconds;
+  private boolean landmarkPublicParticipantNames;
+  private boolean investigationEnabled;
+  private int investigationMaxConcurrentSessions;
+  private boolean investigationReplaceExistingSession;
+  private int investigationSessionTimeoutSeconds;
+  private int investigationSearchPageSize;
+  private int investigationMaxReplayRecords;
+  private double investigationMaxRadius;
+  private double investigationReplayRadius;
+  private int investigationMaxTimeWindowSeconds;
+  private int investigationReplayWindowSeconds;
+  private double investigationDefaultPlaybackSpeed;
+  private Set<Double> investigationAllowedPlaybackSpeeds =
+      Set.of(0.25D, 0.5D, 1.0D, 2.0D, 4.0D, 8.0D);
+  private boolean investigationStopOnWorldChange;
+  private int investigationSafeTeleportSearchDistance;
   private boolean echoesEnabled;
   private boolean deathEnabled;
   private boolean createForPvp;
@@ -150,6 +196,98 @@ public final class EchoesConfig {
 
     maxNearbyResults = positiveInt(config, "limits.max-nearby-results", 8, 1, 1000);
 
+    ambientMemoriesEnabled = config.getBoolean("ambient.memories.enabled", true);
+    ambientMemoryMinimumAgeSeconds =
+        positiveInt(config, "ambient.memories.minimum-age-seconds", 300, 0, 30 * 24 * 60 * 60);
+    ambientMemoryMaximumAgeDays =
+        positiveInt(config, "ambient.memories.maximum-age-days", 365, 1, 3650);
+    ambientMemoryMinimumScore =
+        boundedDouble(config, "ambient.memories.minimum-score", 42.0D, 0.0D, 200.0D);
+    ambientTraceThreshold =
+        boundedDouble(config, "ambient.memories.tiers.trace", 25.0D, 0.0D, 200.0D);
+    ambientMemoryThreshold =
+        boundedDouble(
+            config, "ambient.memories.tiers.memory", 45.0D, ambientTraceThreshold, 200.0D);
+    ambientMajorThreshold =
+        boundedDouble(
+            config, "ambient.memories.tiers.major-memory", 75.0D, ambientMemoryThreshold, 200.0D);
+    ambientHistoricThreshold =
+        boundedDouble(
+            config, "ambient.memories.tiers.historic-event", 100.0D, ambientMajorThreshold, 200.0D);
+    ambientMemoryMovementThresholdBlocks =
+        positiveInt(config, "ambient.memories.movement-threshold-blocks", 16, 4, 128);
+    ambientMemoryCandidateLimit =
+        positiveInt(config, "ambient.memories.maximum-candidate-records", 12, 1, 100);
+    ambientMemoryClusterSeconds =
+        positiveInt(config, "ambient.memories.cluster-window-seconds", 180, 1, 24 * 60 * 60);
+    ambientMemoryRediscoveryCooldownSeconds =
+        positiveInt(
+            config, "ambient.memories.per-memory-cooldown-seconds", 3600, 10, 7 * 24 * 60 * 60);
+    ambientMemoryPlayerCooldownSeconds =
+        positiveInt(config, "ambient.memories.per-player-cooldown-seconds", 180, 5, 24 * 60 * 60);
+    ambientMemoryRecentLimit =
+        positiveInt(config, "ambient.memories.recent-memory-limit", 64, 4, 1000);
+    ambientMemoryPresentationSeconds =
+        positiveInt(config, "ambient.memories.presentation-seconds", 6, 1, 60);
+    ambientMemoryTextEnabled = config.getBoolean("ambient.memories.text-enabled", true);
+    ambientMemorySoundEnabled = config.getBoolean("ambient.memories.sound-enabled", true);
+    ambientMemoryParticlesEnabled = config.getBoolean("ambient.memories.particles-enabled", true);
+    ambientPublicParticipantNames =
+        config.getBoolean("ambient.memories.public-participant-names", false);
+
+    landmarksEnabled = config.getBoolean("landmarks.enabled", true);
+    landmarkAutomaticCandidates = config.getBoolean("landmarks.automatic-candidates", false);
+    landmarkAutoActivate = config.getBoolean("landmarks.auto-activate", false);
+    landmarkMaximumRadius =
+        boundedDouble(config, "landmarks.maximum-radius-blocks", 96.0D, 4.0D, 512.0D);
+    landmarkDiscoveryRadius =
+        boundedDouble(
+            config, "landmarks.discovery-radius-blocks", 64.0D, 4.0D, landmarkMaximumRadius);
+    landmarkEntryCooldownSeconds =
+        positiveInt(config, "landmarks.entry-cooldown-seconds", 900, 30, 7 * 24 * 60 * 60);
+    landmarkMaxSourceEchoes = positiveInt(config, "landmarks.maximum-source-echoes", 12, 1, 100);
+    landmarkClusterWindowSeconds =
+        positiveInt(config, "landmarks.cluster-window-seconds", 600, 1, 30 * 24 * 60 * 60);
+    landmarkPublicParticipantNames = config.getBoolean("landmarks.public-participant-names", false);
+    investigationEnabled = config.getBoolean("investigation.enabled", true);
+    investigationMaxConcurrentSessions =
+        positiveInt(
+            config, "investigation.max-concurrent-sessions", replayMaxGlobalSessions, 1, 1000);
+    investigationReplaceExistingSession =
+        config.getBoolean("investigation.replace-existing-session", true);
+    investigationSessionTimeoutSeconds =
+        positiveInt(config, "investigation.session-timeout-seconds", 900, 30, 24 * 60 * 60);
+    investigationSearchPageSize = positiveInt(config, "investigation.search-page-size", 8, 1, 100);
+    investigationMaxReplayRecords =
+        positiveInt(config, "investigation.max-replay-records", 8, 1, 100);
+    investigationMaxRadius =
+        boundedDouble(config, "investigation.max-radius-blocks", 96.0D, 1.0D, 1024.0D);
+    investigationReplayRadius =
+        boundedDouble(
+            config, "investigation.replay-radius-blocks", 32.0D, 0.0D, investigationMaxRadius);
+    investigationMaxTimeWindowSeconds =
+        positiveInt(config, "investigation.max-time-window-seconds", 3600, 1, 30 * 24 * 60 * 60);
+    investigationReplayWindowSeconds =
+        positiveInt(
+            config,
+            "investigation.replay-window-seconds",
+            120,
+            0,
+            investigationMaxTimeWindowSeconds);
+    investigationAllowedPlaybackSpeeds =
+        parseSpeeds(config.getDoubleList("investigation.allowed-playback-speeds"));
+    investigationDefaultPlaybackSpeed =
+        boundedDouble(config, "investigation.default-playback-speed", 1.0D, 0.1D, 8.0D);
+    if (!isAllowedInvestigationPlaybackSpeed(investigationDefaultPlaybackSpeed)) {
+      warn(
+          "investigation.default-playback-speed",
+          String.valueOf(investigationDefaultPlaybackSpeed),
+          "1.0");
+      investigationDefaultPlaybackSpeed = 1.0D;
+    }
+    investigationStopOnWorldChange = config.getBoolean("investigation.stop-on-world-change", true);
+    investigationSafeTeleportSearchDistance =
+        positiveInt(config, "investigation.safe-teleport-search-distance", 6, 0, 32);
     echoesEnabled = config.getBoolean("echoes.enabled", true);
     deathEnabled = config.getBoolean("echoes.death.enabled", true);
     createForPvp = config.getBoolean("echoes.death.create-for-pvp", true);
@@ -319,6 +457,26 @@ public final class EchoesConfig {
       return fallback;
     }
     return value;
+  }
+
+  private Set<Double> parseSpeeds(List<Double> configured) {
+    if (configured == null || configured.isEmpty()) {
+      return Set.of(0.25D, 0.5D, 1.0D, 2.0D, 4.0D, 8.0D);
+    }
+    Set<Double> speeds = new HashSet<>();
+    for (Double speed : configured) {
+      if (speed != null && !Double.isNaN(speed) && speed >= 0.1D && speed <= 8.0D) {
+        speeds.add(speed);
+      }
+    }
+    if (speeds.isEmpty()) {
+      warn(
+          "investigation.allowed-playback-speeds",
+          configured.toString(),
+          "[0.25, 0.5, 1, 2, 4, 8]");
+      return Set.of(0.25D, 0.5D, 1.0D, 2.0D, 4.0D, 8.0D);
+    }
+    return Set.copyOf(speeds);
   }
 
   private OverflowStrategy parseOverflow(String value) {
@@ -519,6 +677,163 @@ public final class EchoesConfig {
 
   public int maxNearbyResults() {
     return maxNearbyResults;
+  }
+
+  public boolean ambientMemoriesEnabled() {
+    return ambientMemoriesEnabled;
+  }
+
+  public AmbientMemorySettings ambientMemorySettings() {
+    return new AmbientMemorySettings(
+        TimeUnit.SECONDS.toMillis(ambientMemoryMinimumAgeSeconds),
+        TimeUnit.DAYS.toMillis(ambientMemoryMaximumAgeDays),
+        ambientMemoryMinimumScore,
+        ambientTraceThreshold,
+        ambientMemoryThreshold,
+        ambientMajorThreshold,
+        ambientHistoricThreshold,
+        ambientMemoryCandidateLimit);
+  }
+
+  public int ambientMemoryMovementThresholdBlocks() {
+    return ambientMemoryMovementThresholdBlocks;
+  }
+
+  public int ambientMemoryCandidateLimit() {
+    return ambientMemoryCandidateLimit;
+  }
+
+  public long ambientMemoryClusterWindowMillis() {
+    return TimeUnit.SECONDS.toMillis(ambientMemoryClusterSeconds);
+  }
+
+  public long ambientMemoryRediscoveryCooldownMillis() {
+    return TimeUnit.SECONDS.toMillis(ambientMemoryRediscoveryCooldownSeconds);
+  }
+
+  public long ambientMemoryPlayerCooldownMillis() {
+    return TimeUnit.SECONDS.toMillis(ambientMemoryPlayerCooldownSeconds);
+  }
+
+  public int ambientMemoryRecentLimit() {
+    return ambientMemoryRecentLimit;
+  }
+
+  public int ambientMemoryPresentationSeconds() {
+    return ambientMemoryPresentationSeconds;
+  }
+
+  public boolean ambientMemoryTextEnabled() {
+    return ambientMemoryTextEnabled;
+  }
+
+  public boolean ambientMemorySoundEnabled() {
+    return ambientMemorySoundEnabled;
+  }
+
+  public boolean ambientMemoryParticlesEnabled() {
+    return ambientMemoryParticlesEnabled;
+  }
+
+  public boolean ambientPublicParticipantNames() {
+    return ambientPublicParticipantNames;
+  }
+
+  public boolean landmarksEnabled() {
+    return landmarksEnabled;
+  }
+
+  public boolean landmarkAutomaticCandidates() {
+    return landmarkAutomaticCandidates;
+  }
+
+  public boolean landmarkAutoActivate() {
+    return landmarkAutoActivate;
+  }
+
+  public double landmarkMaximumRadius() {
+    return landmarkMaximumRadius;
+  }
+
+  public double landmarkDiscoveryRadius() {
+    return landmarkDiscoveryRadius;
+  }
+
+  public long landmarkEntryCooldownMillis() {
+    return TimeUnit.SECONDS.toMillis(landmarkEntryCooldownSeconds);
+  }
+
+  public int landmarkMaxSourceEchoes() {
+    return landmarkMaxSourceEchoes;
+  }
+
+  public long landmarkClusterWindowMillis() {
+    return TimeUnit.SECONDS.toMillis(landmarkClusterWindowSeconds);
+  }
+
+  public boolean landmarkPublicParticipantNames() {
+    return landmarkPublicParticipantNames;
+  }
+
+  public boolean investigationEnabled() {
+    return investigationEnabled;
+  }
+
+  public int investigationMaxConcurrentSessions() {
+    return investigationMaxConcurrentSessions;
+  }
+
+  public boolean investigationReplaceExistingSession() {
+    return investigationReplaceExistingSession;
+  }
+
+  public int investigationSessionTimeoutSeconds() {
+    return investigationSessionTimeoutSeconds;
+  }
+
+  public int investigationSearchPageSize() {
+    return investigationSearchPageSize;
+  }
+
+  public int investigationMaxReplayRecords() {
+    return investigationMaxReplayRecords;
+  }
+
+  public double investigationMaxRadius() {
+    return investigationMaxRadius;
+  }
+
+  public double investigationReplayRadius() {
+    return investigationReplayRadius;
+  }
+
+  public long investigationMaxTimeWindowMillis() {
+    return TimeUnit.SECONDS.toMillis(investigationMaxTimeWindowSeconds);
+  }
+
+  public long investigationReplayWindowMillis() {
+    return TimeUnit.SECONDS.toMillis(investigationReplayWindowSeconds);
+  }
+
+  public double investigationDefaultPlaybackSpeed() {
+    return investigationDefaultPlaybackSpeed;
+  }
+
+  public Set<Double> investigationAllowedPlaybackSpeeds() {
+    return investigationAllowedPlaybackSpeeds;
+  }
+
+  public boolean isAllowedInvestigationPlaybackSpeed(double speed) {
+    return investigationAllowedPlaybackSpeeds.stream()
+        .anyMatch(allowed -> Math.abs(allowed - speed) < 0.0001D);
+  }
+
+  public boolean investigationStopOnWorldChange() {
+    return investigationStopOnWorldChange;
+  }
+
+  public int investigationSafeTeleportSearchDistance() {
+    return investigationSafeTeleportSearchDistance;
   }
 
   public boolean echoesEnabled() {
