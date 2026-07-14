@@ -58,7 +58,16 @@ public final class ReplayPlaybackService implements Listener {
     return startReplay(viewer, echo, null) == ReplayStartResult.STARTED;
   }
 
+  public boolean play(Player viewer, Echo echo, double speed, Runnable completionCallback) {
+    return startReplay(viewer, echo, speed, completionCallback) == ReplayStartResult.STARTED;
+  }
+
   public ReplayStartResult startReplay(Player viewer, Echo echo, Runnable completionCallback) {
+    return startReplay(viewer, echo, config.replaySpeed(), completionCallback);
+  }
+
+  public ReplayStartResult startReplay(
+      Player viewer, Echo echo, double speed, Runnable completionCallback) {
     ReplayStartResult rejection = validateStart(viewer, echo);
     if (rejection != null) {
       sendStartFailure(viewer, rejection);
@@ -87,7 +96,7 @@ public final class ReplayPlaybackService implements Listener {
 
     try {
       ReplayPlaybackSettings settings =
-          new ReplayPlaybackSettings(config.replayTicksPerFrame(), config.replaySpeed());
+          new ReplayPlaybackSettings(config.replayTicksPerFrame(), speed);
       ArmorStand stand = spawnStand(start, firstFrame);
       TextDisplay label = spawnLabel(start, echo);
       List<Entity> entities = new ArrayList<>();
@@ -143,6 +152,43 @@ public final class ReplayPlaybackService implements Listener {
 
   public int activeSessionCount() {
     return sessions.size();
+  }
+
+  public boolean pause(UUID playerId) {
+    ReplaySession session = sessionForViewer(playerId);
+    if (session == null || session.state() != ReplayPlaybackState.PLAYING) {
+      return false;
+    }
+    session.state(ReplayPlaybackState.PAUSED);
+    return true;
+  }
+
+  public boolean resume(UUID playerId) {
+    ReplaySession session = sessionForViewer(playerId);
+    if (session == null || session.state() != ReplayPlaybackState.PAUSED) {
+      return false;
+    }
+    session.state(ReplayPlaybackState.PLAYING);
+    return true;
+  }
+
+  public boolean setSpeed(UUID playerId, double speed) {
+    ReplaySession session = sessionForViewer(playerId);
+    if (session == null) {
+      return false;
+    }
+    session.settings(new ReplayPlaybackSettings(config.replayTicksPerFrame(), speed));
+    return true;
+  }
+
+  public ReplayPlaybackState state(UUID playerId) {
+    ReplaySession session = sessionForViewer(playerId);
+    return session == null ? ReplayPlaybackState.CANCELLED : session.state();
+  }
+
+  private ReplaySession sessionForViewer(UUID playerId) {
+    UUID sessionId = sessionsByViewer.get(playerId);
+    return sessionId == null ? null : sessions.get(sessionId);
   }
 
   @EventHandler
@@ -229,6 +275,9 @@ public final class ReplayPlaybackService implements Listener {
       }
       if (!config.replayAllowDeadViewers() && viewer.isDead()) {
         cancelSession(sessionId, ReplayCancellationReason.VIEWER_DEAD, true);
+        return;
+      }
+      if (session.state() == ReplayPlaybackState.PAUSED) {
         return;
       }
       if (session.frameCursor() >= session.frames().size() - 1) {
@@ -478,7 +527,7 @@ public final class ReplayPlaybackService implements Listener {
     private final UUID echoId;
     private final List<ReplayFrame> frames;
     private final List<Entity> entities;
-    private final ReplayPlaybackSettings settings;
+    private ReplayPlaybackSettings settings;
     private final long startTimestamp;
     private final Runnable completionCallback;
     private BukkitTask task;
@@ -574,6 +623,10 @@ public final class ReplayPlaybackService implements Listener {
 
     private void state(ReplayPlaybackState state) {
       this.state = state;
+    }
+
+    private void settings(ReplayPlaybackSettings settings) {
+      this.settings = settings;
     }
 
     private void cancellationReason(ReplayCancellationReason cancellationReason) {
