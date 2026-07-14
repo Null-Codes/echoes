@@ -33,53 +33,67 @@ import java.util.logging.Level;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class DatabaseService {
-    private static final int SCHEMA_VERSION = 3;
+  private static final int SCHEMA_VERSION = 3;
 
-    private final JavaPlugin plugin;
-    private ExecutorService executor;
-    private CompletableFuture<Void> ready = CompletableFuture.completedFuture(null);
-    private Path databasePath;
+  private final JavaPlugin plugin;
+  private ExecutorService executor;
+  private CompletableFuture<Void> ready = CompletableFuture.completedFuture(null);
+  private Path databasePath;
 
-    public DatabaseService(JavaPlugin plugin) {
-        this.plugin = plugin;
-    }
+  public DatabaseService(JavaPlugin plugin) {
+    this.plugin = plugin;
+  }
 
-    public void start(EchoesConfig config) {
-        plugin.getDataFolder().mkdirs();
-        databasePath = plugin.getDataFolder().toPath().resolve(config.databaseFile());
-        executor = Executors.newSingleThreadExecutor(task -> {
-            Thread thread = new Thread(task, "Echoes-Database");
-            thread.setDaemon(false);
-            return thread;
-        });
-        ready = CompletableFuture.runAsync(() -> {
-            try {
-                Class.forName("org.sqlite.JDBC");
-                Files.createDirectories(databasePath.getParent());
-                try (Connection connection = connect()) {
-                    configureConnection(connection);
-                    migrateSchema(connection);
-                }
-            } catch (Exception exception) {
-                throw new CompletionException(exception);
-            }
-        }, executor).whenComplete((ignored, throwable) -> {
-            if (throwable != null) {
-                plugin.getLogger().log(Level.SEVERE, "Failed to initialize Echoes database. Echo persistence is unavailable.", throwable);
-            }
-        });
-    }
+  public void start(EchoesConfig config) {
+    plugin.getDataFolder().mkdirs();
+    databasePath = plugin.getDataFolder().toPath().resolve(config.databaseFile());
+    executor =
+        Executors.newSingleThreadExecutor(
+            task -> {
+              Thread thread = new Thread(task, "Echoes-Database");
+              thread.setDaemon(false);
+              return thread;
+            });
+    ready =
+        CompletableFuture.runAsync(
+                () -> {
+                  try {
+                    Class.forName("org.sqlite.JDBC");
+                    Files.createDirectories(databasePath.getParent());
+                    try (Connection connection = connect()) {
+                      configureConnection(connection);
+                      migrateSchema(connection);
+                    }
+                  } catch (Exception exception) {
+                    throw new CompletionException(exception);
+                  }
+                },
+                executor)
+            .whenComplete(
+                (ignored, throwable) -> {
+                  if (throwable != null) {
+                    plugin
+                        .getLogger()
+                        .log(
+                            Level.SEVERE,
+                            "Failed to initialize Echoes database. Echo persistence is unavailable.",
+                            throwable);
+                  }
+                });
+  }
 
-    public CompletableFuture<Void> saveEcho(Echo echo) {
-        return this.<Void>run(connection -> {
-            String sql = """
+  public CompletableFuture<Void> saveEcho(Echo echo) {
+    return this.<Void>run(
+            connection -> {
+              String sql =
+                  """
                     INSERT OR REPLACE INTO echoes (
                         id, type, theme, world_uuid, world_name, x, y, z, yaw, pitch,
                         victim_uuid, victim_name, killer_uuid, killer_name, created_at, expires_at,
                         frames, metadata, discovery_count, playback_count
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """;
-            try (PreparedStatement statement = connection.prepareStatement(sql)) {
+              try (PreparedStatement statement = connection.prepareStatement(sql)) {
                 EchoLocation location = echo.location();
                 statement.setString(1, echo.id().toString());
                 statement.setString(2, echo.type().name());
@@ -93,40 +107,47 @@ public final class DatabaseService {
                 statement.setFloat(10, location.pitch());
                 statement.setString(11, echo.victimUuid().toString());
                 statement.setString(12, echo.victimName());
-                statement.setString(13, echo.killerUuid() == null ? null : echo.killerUuid().toString());
+                statement.setString(
+                    13, echo.killerUuid() == null ? null : echo.killerUuid().toString());
                 statement.setString(14, echo.killerName());
                 statement.setLong(15, echo.createdAtMillis());
                 if (echo.expiresAtMillis() == null) {
-                    statement.setObject(16, null);
+                  statement.setObject(16, null);
                 } else {
-                    statement.setLong(16, echo.expiresAtMillis());
+                  statement.setLong(16, echo.expiresAtMillis());
                 }
                 statement.setBytes(17, ReplayFrameCodec.serialize(echo.replayFrames()));
                 statement.setString(18, serializeMetadata(echo.metadata()));
                 statement.setInt(19, echo.discoveryCount());
                 statement.setInt(20, echo.playbackCount());
                 statement.executeUpdate();
-            }
-            return null;
-        }).whenComplete((ignored, throwable) -> logFailure("save echo " + echo.id(), throwable));
-    }
+              }
+              return null;
+            })
+        .whenComplete((ignored, throwable) -> logFailure("save echo " + echo.id(), throwable));
+  }
 
-    public CompletableFuture<Void> updateEchoStats(UUID echoId, int discoveryCount, int playbackCount) {
-        return this.<Void>run(connection -> {
-            try (PreparedStatement statement = connection.prepareStatement(
-                    "UPDATE echoes SET discovery_count = ?, playback_count = ? WHERE id = ?")) {
+  public CompletableFuture<Void> updateEchoStats(
+      UUID echoId, int discoveryCount, int playbackCount) {
+    return this.<Void>run(
+            connection -> {
+              try (PreparedStatement statement =
+                  connection.prepareStatement(
+                      "UPDATE echoes SET discovery_count = ?, playback_count = ? WHERE id = ?")) {
                 statement.setInt(1, Math.max(0, discoveryCount));
                 statement.setInt(2, Math.max(0, playbackCount));
                 statement.setString(3, echoId.toString());
                 statement.executeUpdate();
-            }
-            return null;
-        }).whenComplete((ignored, throwable) -> logFailure("update echo stats " + echoId, throwable));
-    }
+              }
+              return null;
+            })
+        .whenComplete((ignored, throwable) -> logFailure("update echo stats " + echoId, throwable));
+  }
 
-    public CompletableFuture<List<Echo>> loadNonExpiredEchoes() {
-        return run(connection -> {
-            String sql = """
+  public CompletableFuture<List<Echo>> loadNonExpiredEchoes() {
+    return run(connection -> {
+          String sql =
+              """
                     SELECT id, type, theme, world_uuid, world_name, x, y, z, yaw, pitch,
                            victim_uuid, victim_name, killer_uuid, killer_name, created_at, expires_at,
                            frames, metadata, discovery_count, playback_count
@@ -134,71 +155,90 @@ public final class DatabaseService {
                     WHERE expires_at IS NULL OR expires_at > ?
                     ORDER BY created_at DESC
                     """;
-            List<Echo> echoes = new ArrayList<>();
-            try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                statement.setLong(1, System.currentTimeMillis());
-                try (ResultSet resultSet = statement.executeQuery()) {
-                    while (resultSet.next()) {
-                        try {
-                            echoes.add(readEcho(resultSet));
-                        } catch (Exception exception) {
-                            plugin.getLogger().log(Level.WARNING,
-                                    "Skipped corrupt Echo record " + resultSet.getString("id") + ". The database row was preserved.",
-                                    exception);
-                        }
-                    }
+          List<Echo> echoes = new ArrayList<>();
+          try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, System.currentTimeMillis());
+            try (ResultSet resultSet = statement.executeQuery()) {
+              while (resultSet.next()) {
+                try {
+                  echoes.add(readEcho(resultSet));
+                } catch (Exception exception) {
+                  plugin
+                      .getLogger()
+                      .log(
+                          Level.WARNING,
+                          "Skipped corrupt Echo record "
+                              + resultSet.getString("id")
+                              + ". The database row was preserved.",
+                          exception);
                 }
+              }
             }
-            return echoes;
-        }).whenComplete((ignored, throwable) -> logFailure("load echoes", throwable));
-    }
+          }
+          return echoes;
+        })
+        .whenComplete((ignored, throwable) -> logFailure("load echoes", throwable));
+  }
 
-    public CompletableFuture<Boolean> deleteEcho(UUID echoId) {
-        return run(connection -> {
-            try (PreparedStatement discoveries = connection.prepareStatement("DELETE FROM echo_discoveries WHERE echo_id = ?")) {
-                discoveries.setString(1, echoId.toString());
-                discoveries.executeUpdate();
-            }
-            try (PreparedStatement echoes = connection.prepareStatement("DELETE FROM echoes WHERE id = ?")) {
-                echoes.setString(1, echoId.toString());
-                return echoes.executeUpdate() > 0;
-            }
-        }).whenComplete((ignored, throwable) -> logFailure("delete echo " + echoId, throwable));
-    }
+  public CompletableFuture<Boolean> deleteEcho(UUID echoId) {
+    return run(connection -> {
+          try (PreparedStatement discoveries =
+              connection.prepareStatement("DELETE FROM echo_discoveries WHERE echo_id = ?")) {
+            discoveries.setString(1, echoId.toString());
+            discoveries.executeUpdate();
+          }
+          try (PreparedStatement echoes =
+              connection.prepareStatement("DELETE FROM echoes WHERE id = ?")) {
+            echoes.setString(1, echoId.toString());
+            return echoes.executeUpdate() > 0;
+          }
+        })
+        .whenComplete((ignored, throwable) -> logFailure("delete echo " + echoId, throwable));
+  }
 
-    public CompletableFuture<Void> purgeExpired() {
-        return this.<Void>run(connection -> {
-            try (PreparedStatement statement = connection.prepareStatement(
-                    "DELETE FROM echoes WHERE expires_at IS NOT NULL AND expires_at <= ?")) {
+  public CompletableFuture<Void> purgeExpired() {
+    return this.<Void>run(
+            connection -> {
+              try (PreparedStatement statement =
+                  connection.prepareStatement(
+                      "DELETE FROM echoes WHERE expires_at IS NOT NULL AND expires_at <= ?")) {
                 statement.setLong(1, System.currentTimeMillis());
                 statement.executeUpdate();
-            }
-            return null;
-        }).whenComplete((ignored, throwable) -> logFailure("purge expired echoes", throwable));
-    }
+              }
+              return null;
+            })
+        .whenComplete((ignored, throwable) -> logFailure("purge expired echoes", throwable));
+  }
 
-    public CompletableFuture<Map<UUID, Set<UUID>>> loadDiscoveries() {
-        return run(connection -> {
-            Map<UUID, Set<UUID>> discoveries = new HashMap<>();
-            try (PreparedStatement statement = connection.prepareStatement("SELECT echo_id, player_uuid FROM echo_discoveries");
-                 ResultSet resultSet = statement.executeQuery()) {
-                while (resultSet.next()) {
-                    try {
-                        UUID echoId = UUID.fromString(resultSet.getString("echo_id"));
-                        UUID playerId = UUID.fromString(resultSet.getString("player_uuid"));
-                        discoveries.computeIfAbsent(echoId, ignored -> new HashSet<>()).add(playerId);
-                    } catch (IllegalArgumentException exception) {
-                        plugin.getLogger().warning("Skipped corrupt discovery row; database row was preserved.");
-                    }
-                }
+  public CompletableFuture<Map<UUID, Set<UUID>>> loadDiscoveries() {
+    return run(connection -> {
+          Map<UUID, Set<UUID>> discoveries = new HashMap<>();
+          try (PreparedStatement statement =
+                  connection.prepareStatement("SELECT echo_id, player_uuid FROM echo_discoveries");
+              ResultSet resultSet = statement.executeQuery()) {
+            while (resultSet.next()) {
+              try {
+                UUID echoId = UUID.fromString(resultSet.getString("echo_id"));
+                UUID playerId = UUID.fromString(resultSet.getString("player_uuid"));
+                discoveries.computeIfAbsent(echoId, ignored -> new HashSet<>()).add(playerId);
+              } catch (IllegalArgumentException exception) {
+                plugin
+                    .getLogger()
+                    .warning("Skipped corrupt discovery row; database row was preserved.");
+              }
             }
-            return discoveries;
-        }).whenComplete((ignored, throwable) -> logFailure("load discoveries", throwable));
-    }
+          }
+          return discoveries;
+        })
+        .whenComplete((ignored, throwable) -> logFailure("load discoveries", throwable));
+  }
 
-    public CompletableFuture<Void> saveDiscovery(UUID echoId, UUID playerId) {
-        return this.<Void>run(connection -> {
-            try (PreparedStatement statement = connection.prepareStatement("""
+  public CompletableFuture<Void> saveDiscovery(UUID echoId, UUID playerId) {
+    return this.<Void>run(
+            connection -> {
+              try (PreparedStatement statement =
+                  connection.prepareStatement(
+                      """
                     INSERT OR IGNORE INTO echo_discoveries (echo_id, player_uuid, discovered_at)
                     VALUES (?, ?, ?)
                     """)) {
@@ -206,31 +246,40 @@ public final class DatabaseService {
                 statement.setString(2, playerId.toString());
                 statement.setLong(3, System.currentTimeMillis());
                 statement.executeUpdate();
-            }
-            return null;
-        }).whenComplete((ignored, throwable) -> logFailure("save discovery", throwable));
-    }
+              }
+              return null;
+            })
+        .whenComplete((ignored, throwable) -> logFailure("save discovery", throwable));
+  }
 
-    public CompletableFuture<Set<UUID>> loadDisabledPlayers() {
-        return run(connection -> {
-            Set<UUID> disabledPlayers = new HashSet<>();
-            try (PreparedStatement statement = connection.prepareStatement("SELECT player_uuid FROM player_settings WHERE discovery_enabled = 0");
-                 ResultSet resultSet = statement.executeQuery()) {
-                while (resultSet.next()) {
-                    try {
-                        disabledPlayers.add(UUID.fromString(resultSet.getString("player_uuid")));
-                    } catch (IllegalArgumentException exception) {
-                        plugin.getLogger().warning("Skipped corrupt player settings row; database row was preserved.");
-                    }
-                }
+  public CompletableFuture<Set<UUID>> loadDisabledPlayers() {
+    return run(connection -> {
+          Set<UUID> disabledPlayers = new HashSet<>();
+          try (PreparedStatement statement =
+                  connection.prepareStatement(
+                      "SELECT player_uuid FROM player_settings WHERE discovery_enabled = 0");
+              ResultSet resultSet = statement.executeQuery()) {
+            while (resultSet.next()) {
+              try {
+                disabledPlayers.add(UUID.fromString(resultSet.getString("player_uuid")));
+              } catch (IllegalArgumentException exception) {
+                plugin
+                    .getLogger()
+                    .warning("Skipped corrupt player settings row; database row was preserved.");
+              }
             }
-            return disabledPlayers;
-        }).whenComplete((ignored, throwable) -> logFailure("load player settings", throwable));
-    }
+          }
+          return disabledPlayers;
+        })
+        .whenComplete((ignored, throwable) -> logFailure("load player settings", throwable));
+  }
 
-    public CompletableFuture<Void> saveDiscoveryEnabled(UUID playerId, boolean enabled) {
-        return this.<Void>run(connection -> {
-            try (PreparedStatement statement = connection.prepareStatement("""
+  public CompletableFuture<Void> saveDiscoveryEnabled(UUID playerId, boolean enabled) {
+    return this.<Void>run(
+            connection -> {
+              try (PreparedStatement statement =
+                  connection.prepareStatement(
+                      """
                     INSERT INTO player_settings (player_uuid, discovery_enabled, updated_at)
                     VALUES (?, ?, ?)
                     ON CONFLICT(player_uuid) DO UPDATE SET
@@ -241,52 +290,60 @@ public final class DatabaseService {
                 statement.setInt(2, enabled ? 1 : 0);
                 statement.setLong(3, System.currentTimeMillis());
                 statement.executeUpdate();
-            }
-            return null;
-        }).whenComplete((ignored, throwable) -> logFailure("save player setting", throwable));
-    }
+              }
+              return null;
+            })
+        .whenComplete((ignored, throwable) -> logFailure("save player setting", throwable));
+  }
 
-    public void shutdown() {
-        if (executor != null) {
-            executor.shutdown();
-            try {
-                if (!executor.awaitTermination(10, TimeUnit.SECONDS)) {
-                    plugin.getLogger().warning("Timed out waiting for Echoes database tasks to finish; forcing shutdown.");
-                    executor.shutdownNow();
-                }
-            } catch (InterruptedException exception) {
-                Thread.currentThread().interrupt();
-                executor.shutdownNow();
-            }
+  public void shutdown() {
+    if (executor != null) {
+      executor.shutdown();
+      try {
+        if (!executor.awaitTermination(10, TimeUnit.SECONDS)) {
+          plugin
+              .getLogger()
+              .warning("Timed out waiting for Echoes database tasks to finish; forcing shutdown.");
+          executor.shutdownNow();
         }
+      } catch (InterruptedException exception) {
+        Thread.currentThread().interrupt();
+        executor.shutdownNow();
+      }
     }
+  }
 
-    private <T> CompletableFuture<T> run(DatabaseOperation<T> operation) {
-        return ready.thenCompose(ignored -> CompletableFuture.supplyAsync(() -> {
-            try (Connection connection = connect()) {
-                configureConnection(connection);
-                return operation.execute(connection);
-            } catch (Exception exception) {
-                throw new CompletionException(exception);
-            }
-        }, executor));
+  private <T> CompletableFuture<T> run(DatabaseOperation<T> operation) {
+    return ready.thenCompose(
+        ignored ->
+            CompletableFuture.supplyAsync(
+                () -> {
+                  try (Connection connection = connect()) {
+                    configureConnection(connection);
+                    return operation.execute(connection);
+                  } catch (Exception exception) {
+                    throw new CompletionException(exception);
+                  }
+                },
+                executor));
+  }
+
+  private Connection connect() throws SQLException {
+    return DriverManager.getConnection("jdbc:sqlite:" + databasePath.toAbsolutePath());
+  }
+
+  private void configureConnection(Connection connection) throws SQLException {
+    try (Statement statement = connection.createStatement()) {
+      statement.execute("PRAGMA foreign_keys = ON");
+      statement.execute("PRAGMA busy_timeout = 5000");
     }
+  }
 
-    private Connection connect() throws SQLException {
-        return DriverManager.getConnection("jdbc:sqlite:" + databasePath.toAbsolutePath());
-    }
-
-    private void configureConnection(Connection connection) throws SQLException {
-        try (Statement statement = connection.createStatement()) {
-            statement.execute("PRAGMA foreign_keys = ON");
-            statement.execute("PRAGMA busy_timeout = 5000");
-        }
-    }
-
-    private void migrateSchema(Connection connection) throws SQLException {
-        try (Statement statement = connection.createStatement()) {
-            statement.execute("PRAGMA journal_mode = WAL");
-            statement.execute("""
+  private void migrateSchema(Connection connection) throws SQLException {
+    try (Statement statement = connection.createStatement()) {
+      statement.execute("PRAGMA journal_mode = WAL");
+      statement.execute(
+          """
                     CREATE TABLE IF NOT EXISTS echoes (
                         id TEXT PRIMARY KEY,
                         type TEXT NOT NULL,
@@ -306,8 +363,9 @@ public final class DatabaseService {
                         frames BLOB NOT NULL
                     )
                     """);
-            statement.execute("CREATE INDEX IF NOT EXISTS idx_echoes_created_at ON echoes(created_at)");
-            statement.execute("""
+      statement.execute("CREATE INDEX IF NOT EXISTS idx_echoes_created_at ON echoes(created_at)");
+      statement.execute(
+          """
                     CREATE TABLE IF NOT EXISTS echo_discoveries (
                         echo_id TEXT NOT NULL,
                         player_uuid TEXT NOT NULL,
@@ -316,116 +374,121 @@ public final class DatabaseService {
                         FOREIGN KEY (echo_id) REFERENCES echoes(id) ON DELETE CASCADE
                     )
                     """);
-            statement.execute("CREATE INDEX IF NOT EXISTS idx_echo_discoveries_player ON echo_discoveries(player_uuid)");
-            statement.execute("""
+      statement.execute(
+          "CREATE INDEX IF NOT EXISTS idx_echo_discoveries_player ON echo_discoveries(player_uuid)");
+      statement.execute(
+          """
                     CREATE TABLE IF NOT EXISTS player_settings (
                         player_uuid TEXT PRIMARY KEY,
                         discovery_enabled INTEGER NOT NULL DEFAULT 1,
                         updated_at INTEGER NOT NULL
                     )
                     """);
-            statement.execute("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)");
-        }
-
-        ensureColumn(connection, "echoes", "expires_at", "INTEGER");
-        ensureColumn(connection, "echoes", "metadata", "TEXT NOT NULL DEFAULT ''");
-        ensureColumn(connection, "echoes", "discovery_count", "INTEGER NOT NULL DEFAULT 0");
-        ensureColumn(connection, "echoes", "playback_count", "INTEGER NOT NULL DEFAULT 0");
-
-        try (Statement statement = connection.createStatement()) {
-            statement.execute("CREATE INDEX IF NOT EXISTS idx_echoes_expires_at ON echoes(expires_at)");
-            try (ResultSet resultSet = statement.executeQuery("SELECT version FROM schema_version LIMIT 1")) {
-                if (!resultSet.next()) {
-                    statement.executeUpdate("INSERT INTO schema_version (version) VALUES (" + SCHEMA_VERSION + ")");
-                } else if (resultSet.getInt("version") < SCHEMA_VERSION) {
-                    statement.executeUpdate("UPDATE schema_version SET version = " + SCHEMA_VERSION);
-                }
-            }
-        }
+      statement.execute("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)");
     }
 
-    private void ensureColumn(Connection connection, String table, String column, String definition) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement("PRAGMA table_info(" + table + ")");
-             ResultSet resultSet = statement.executeQuery()) {
-            while (resultSet.next()) {
-                if (column.equalsIgnoreCase(resultSet.getString("name"))) {
-                    return;
-                }
-            }
-        }
-        try (Statement statement = connection.createStatement()) {
-            statement.execute("ALTER TABLE " + table + " ADD COLUMN " + column + " " + definition);
-        }
-    }
+    ensureColumn(connection, "echoes", "expires_at", "INTEGER");
+    ensureColumn(connection, "echoes", "metadata", "TEXT NOT NULL DEFAULT ''");
+    ensureColumn(connection, "echoes", "discovery_count", "INTEGER NOT NULL DEFAULT 0");
+    ensureColumn(connection, "echoes", "playback_count", "INTEGER NOT NULL DEFAULT 0");
 
-    private Echo readEcho(ResultSet resultSet) throws Exception {
-        UUID id = UUID.fromString(resultSet.getString("id"));
-        EchoType type = EchoType.valueOf(resultSet.getString("type"));
-        String theme = resultSet.getString("theme");
-        EchoLocation location = new EchoLocation(
-                UUID.fromString(resultSet.getString("world_uuid")),
-                resultSet.getString("world_name"),
-                resultSet.getDouble("x"),
-                resultSet.getDouble("y"),
-                resultSet.getDouble("z"),
-                resultSet.getFloat("yaw"),
-                resultSet.getFloat("pitch")
-        );
-        UUID victimUuid = UUID.fromString(resultSet.getString("victim_uuid"));
-        String victimName = resultSet.getString("victim_name");
-        String killerUuidValue = resultSet.getString("killer_uuid");
-        UUID killerUuid = killerUuidValue == null ? null : UUID.fromString(killerUuidValue);
-        String killerName = resultSet.getString("killer_name");
-        long createdAt = resultSet.getLong("created_at");
-        long expiresAtValue = resultSet.getLong("expires_at");
-        Long expiresAt = resultSet.wasNull() ? null : expiresAtValue;
-        return new Echo(
-                id,
-                victimUuid,
-                victimName,
-                killerUuid,
-                killerName,
-                type,
-                theme,
-                createdAt,
-                expiresAt,
-                location,
-                ReplayFrameCodec.deserialize(resultSet.getBytes("frames")),
-                deserializeMetadata(resultSet.getString("metadata")),
-                resultSet.getInt("discovery_count"),
-                resultSet.getInt("playback_count")
-        );
-    }
-
-    private String serializeMetadata(Map<String, String> metadata) throws IOException {
-        Properties properties = new Properties();
-        metadata.forEach(properties::setProperty);
-        StringWriter writer = new StringWriter();
-        properties.store(writer, null);
-        return writer.toString();
-    }
-
-    private Map<String, String> deserializeMetadata(String value) throws IOException {
-        if (value == null || value.isBlank()) {
-            return Map.of();
+    try (Statement statement = connection.createStatement()) {
+      statement.execute("CREATE INDEX IF NOT EXISTS idx_echoes_expires_at ON echoes(expires_at)");
+      try (ResultSet resultSet =
+          statement.executeQuery("SELECT version FROM schema_version LIMIT 1")) {
+        if (!resultSet.next()) {
+          statement.executeUpdate(
+              "INSERT INTO schema_version (version) VALUES (" + SCHEMA_VERSION + ")");
+        } else if (resultSet.getInt("version") < SCHEMA_VERSION) {
+          statement.executeUpdate("UPDATE schema_version SET version = " + SCHEMA_VERSION);
         }
-        Properties properties = new Properties();
-        properties.load(new StringReader(value));
-        Map<String, String> metadata = new HashMap<>();
-        for (String name : properties.stringPropertyNames()) {
-            metadata.put(name, properties.getProperty(name));
-        }
-        return metadata;
+      }
     }
+  }
 
-    private void logFailure(String action, Throwable throwable) {
-        if (throwable != null) {
-            plugin.getLogger().log(Level.SEVERE, "Failed to " + action + ".", throwable);
+  private void ensureColumn(Connection connection, String table, String column, String definition)
+      throws SQLException {
+    try (PreparedStatement statement =
+            connection.prepareStatement("PRAGMA table_info(" + table + ")");
+        ResultSet resultSet = statement.executeQuery()) {
+      while (resultSet.next()) {
+        if (column.equalsIgnoreCase(resultSet.getString("name"))) {
+          return;
         }
+      }
     }
+    try (Statement statement = connection.createStatement()) {
+      statement.execute("ALTER TABLE " + table + " ADD COLUMN " + column + " " + definition);
+    }
+  }
 
-    @FunctionalInterface
-    private interface DatabaseOperation<T> {
-        T execute(Connection connection) throws Exception;
+  private Echo readEcho(ResultSet resultSet) throws Exception {
+    UUID id = UUID.fromString(resultSet.getString("id"));
+    EchoType type = EchoType.valueOf(resultSet.getString("type"));
+    String theme = resultSet.getString("theme");
+    EchoLocation location =
+        new EchoLocation(
+            UUID.fromString(resultSet.getString("world_uuid")),
+            resultSet.getString("world_name"),
+            resultSet.getDouble("x"),
+            resultSet.getDouble("y"),
+            resultSet.getDouble("z"),
+            resultSet.getFloat("yaw"),
+            resultSet.getFloat("pitch"));
+    UUID victimUuid = UUID.fromString(resultSet.getString("victim_uuid"));
+    String victimName = resultSet.getString("victim_name");
+    String killerUuidValue = resultSet.getString("killer_uuid");
+    UUID killerUuid = killerUuidValue == null ? null : UUID.fromString(killerUuidValue);
+    String killerName = resultSet.getString("killer_name");
+    long createdAt = resultSet.getLong("created_at");
+    long expiresAtValue = resultSet.getLong("expires_at");
+    Long expiresAt = resultSet.wasNull() ? null : expiresAtValue;
+    return new Echo(
+        id,
+        victimUuid,
+        victimName,
+        killerUuid,
+        killerName,
+        type,
+        theme,
+        createdAt,
+        expiresAt,
+        location,
+        ReplayFrameCodec.deserialize(resultSet.getBytes("frames")),
+        deserializeMetadata(resultSet.getString("metadata")),
+        resultSet.getInt("discovery_count"),
+        resultSet.getInt("playback_count"));
+  }
+
+  private String serializeMetadata(Map<String, String> metadata) throws IOException {
+    Properties properties = new Properties();
+    metadata.forEach(properties::setProperty);
+    StringWriter writer = new StringWriter();
+    properties.store(writer, null);
+    return writer.toString();
+  }
+
+  private Map<String, String> deserializeMetadata(String value) throws IOException {
+    if (value == null || value.isBlank()) {
+      return Map.of();
     }
+    Properties properties = new Properties();
+    properties.load(new StringReader(value));
+    Map<String, String> metadata = new HashMap<>();
+    for (String name : properties.stringPropertyNames()) {
+      metadata.put(name, properties.getProperty(name));
+    }
+    return metadata;
+  }
+
+  private void logFailure(String action, Throwable throwable) {
+    if (throwable != null) {
+      plugin.getLogger().log(Level.SEVERE, "Failed to " + action + ".", throwable);
+    }
+  }
+
+  @FunctionalInterface
+  private interface DatabaseOperation<T> {
+    T execute(Connection connection) throws Exception;
+  }
 }

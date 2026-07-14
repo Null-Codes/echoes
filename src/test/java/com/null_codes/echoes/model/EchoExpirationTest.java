@@ -9,21 +9,35 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class EchoExpirationTest {
-    @Test
-    void nullableExpirationNeverExpiresByExplicitTimestamp() {
-        Echo echo = echo(null);
+  @Test
+  void nullableExpirationNeverExpiresByExplicitTimestamp() {
+    Echo echo = echo(null);
 
-        assertFalse(echo.isExpired());
-    }
+    assertFalse(echo.isExpired());
+  }
 
-    @Test
-    void expiredTimestampExpiresEcho() {
-        Echo echo = echo(System.currentTimeMillis() - 1L);
+  @Test
+  void expiredTimestampExpiresEcho() {
+    Echo echo = echo(System.currentTimeMillis() - 1L);
 
-        assertTrue(echo.isExpired());
-    }
-    private static Echo echo(Long expiresAt) {
-        return new Echo(UUID.randomUUID(), UUID.randomUUID(), "victim", null, null, EchoType.DEATH, "death",
-                System.currentTimeMillis(), expiresAt, new EchoLocation(UUID.randomUUID(), "world", 0.0D, 64.0D, 0.0D, 0.0F, 0.0F), List.of(), Map.of(), 0, 0);
-    }
+    assertTrue(echo.isExpired());
+  }
+
+  private static Echo echo(Long expiresAt) {
+    return new Echo(
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        "victim",
+        null,
+        null,
+        EchoType.DEATH,
+        "death",
+        System.currentTimeMillis(),
+        expiresAt,
+        new EchoLocation(UUID.randomUUID(), "world", 0.0D, 64.0D, 0.0D, 0.0F, 0.0F),
+        List.of(),
+        Map.of(),
+        0,
+        0);
+  }
 }
