@@ -70,9 +70,6 @@ replay:
   allow-dead-viewers: false
   # Zero disables distance checks during replay.
   max-distance-blocks: 0.0
-  # Legacy particle keys are still supported.
-  particle: SOUL_FIRE_FLAME
-  particle-count: 2
   label-format: "&7Echo of &f%victim%"
 
 ghost:

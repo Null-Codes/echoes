@@ -123,11 +123,11 @@ public final class EchoesConfig {
         ghostTransparency = config.getBoolean("ghost.transparency", true);
         ghostShowName = config.getBoolean("ghost.show-name", false);
 
-        particlesEnabled = config.getBoolean("particles.enabled", config.getBoolean("replay.particles.enabled", true));
-        particleTheme = nonBlank(config.getString("particles.theme", config.getString("replay.particle-theme", "ghost")), "ghost", "particles.theme");
+        particlesEnabled = config.getBoolean("particles.enabled", true);
+        particleTheme = nonBlank(config.getString("particles.theme", "ghost"), "ghost", "particles.theme");
         particleIntensity = boundedDouble(config, "particles.intensity", 1.0D, 0.0D, 10.0D);
-        replayParticle = nonBlank(config.getString("replay.particle", particleForTheme(particleTheme)), "WITCH", "replay.particle");
-        replayParticleCount = positiveInt(config, "replay.particle-count", Math.max(1, (int) Math.round(2.0D * particleIntensity)), 1, 256);
+        replayParticle = particleForTheme(particleTheme);
+        replayParticleCount = Math.max(1, (int) Math.round(2.0D * particleIntensity));
 
         replayAudioEnabled = config.getBoolean("audio.enabled", true);
         replayAudioVolume = (float) boundedDouble(config, "audio.volume", 1.0D, 0.0D, 10.0D);
