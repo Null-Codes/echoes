@@ -13,24 +13,15 @@ class EchoExpirationTest {
     void nullableExpirationNeverExpiresByExplicitTimestamp() {
         Echo echo = echo(null);
 
-        assertFalse(echo.isExpired(0L));
+        assertFalse(echo.isExpired());
     }
 
     @Test
     void expiredTimestampExpiresEcho() {
         Echo echo = echo(System.currentTimeMillis() - 1L);
 
-        assertTrue(echo.isExpired(0L));
+        assertTrue(echo.isExpired());
     }
-
-    @Test
-    void retentionCutoffStillSupportsLegacyRecords() {
-        Echo echo = new Echo(UUID.randomUUID(), UUID.randomUUID(), "victim", null, null, EchoType.DEATH, "death",
-                100L, null, new EchoLocation(UUID.randomUUID(), "world", 0.0D, 64.0D, 0.0D, 0.0F, 0.0F), List.of(), Map.of(), 0, 0);
-
-        assertTrue(echo.isExpired(101L));
-    }
-
     private static Echo echo(Long expiresAt) {
         return new Echo(UUID.randomUUID(), UUID.randomUUID(), "victim", null, null, EchoType.DEATH, "death",
                 System.currentTimeMillis(), expiresAt, new EchoLocation(UUID.randomUUID(), "world", 0.0D, 64.0D, 0.0D, 0.0F, 0.0F), List.of(), Map.of(), 0, 0);

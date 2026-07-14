@@ -56,7 +56,6 @@ public final class EchoesConfig {
     private String replayParticle;
     private int replayParticleCount;
     private String replayLabelFormat;
-    private int retentionDays;
     private int maxNearbyResults;
 
     private boolean echoesEnabled;
@@ -135,7 +134,6 @@ public final class EchoesConfig {
         replayAudioPitch = (float) boundedDouble(config, "audio.pitch", 1.0D, 0.1D, 2.0D);
         replayLabelFormat = config.getString("replay.label-format", "&7Echo of &f%victim%");
 
-        retentionDays = positiveInt(config, "limits.retention-days", 30, 0, 3650);
         maxNearbyResults = positiveInt(config, "limits.max-nearby-results", 8, 1, 1000);
 
         echoesEnabled = config.getBoolean("echoes.enabled", true);
@@ -157,15 +155,9 @@ public final class EchoesConfig {
         environmentalExpirationDays = positiveInt(config, "echoes.expiration.environmental-days", 14, 0, 3650);
         adminExpirationDays = positiveInt(config, "echoes.expiration.admin-created-days", 0, 0, 3650);
         cleanupIntervalMinutes = positiveInt(config, "echoes.expiration.cleanup-interval-minutes", 30, 1, 24 * 60);
-        worldListMode = parseWorldListMode(config.getString("echoes.worlds.mode", legacyWorldMode(config)));
+        worldListMode = parseWorldListMode(config.getString("echoes.worlds.mode", "denylist"));
         allowlistWorlds = normalize(config.getStringList("echoes.worlds.allowlist"));
         denylistWorlds = normalize(config.getStringList("echoes.worlds.denylist"));
-        if (allowlistWorlds.isEmpty()) {
-            allowlistWorlds = normalize(config.getStringList("worlds.enabled-worlds"));
-        }
-        if (denylistWorlds.isEmpty()) {
-            denylistWorlds = normalize(config.getStringList("worlds.disabled-worlds"));
-        }
     }
 
     public boolean isWorldEnabled(World world) {
@@ -241,13 +233,6 @@ public final class EchoesConfig {
         return (int) Math.min(HARD_MAX_RECORDED_FRAMES, frames);
     }
 
-    public long createdAfterMillis() {
-        if (retentionDays <= 0) {
-            return 0L;
-        }
-        long retentionMillis = Math.multiplyExact((long) retentionDays, DAY_MILLIS);
-        return System.currentTimeMillis() - retentionMillis;
-    }
 
     private int positiveInt(FileConfiguration config, String path, int fallback, int min, int max) {
         int value = config.getInt(path, fallback);
@@ -326,10 +311,6 @@ public final class EchoesConfig {
             warn("echoes.worlds.mode", value, "denylist");
         }
         return WorldListMode.DENYLIST;
-    }
-
-    private String legacyWorldMode(FileConfiguration config) {
-        return config.getStringList("worlds.enabled-worlds").isEmpty() ? "denylist" : "allowlist";
     }
 
     private void warn(String path, String value, String fallback) {

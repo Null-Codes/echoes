@@ -55,10 +55,9 @@ public record Echo(UUID id, UUID victimUuid, String victimName, UUID killerUuid,
         this.playbackCount = Math.max(0, playbackCount);
     }
 
-    public boolean isExpired(long createdAfterMillis) {
+    public boolean isExpired() {
         long now = System.currentTimeMillis();
-        return (expiresAtMillis != null && expiresAtMillis > 0L && expiresAtMillis <= now)
-                || (createdAfterMillis > 0L && createdAtMillis < createdAfterMillis);
+        return expiresAtMillis != null && expiresAtMillis > 0L && expiresAtMillis <= now;
     }
 
     public Echo withDiscoveryCount(int count) {

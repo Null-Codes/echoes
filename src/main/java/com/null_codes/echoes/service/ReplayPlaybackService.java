@@ -181,7 +181,7 @@ public final class ReplayPlaybackService implements Listener {
         if (!config.replayEnabled()) {
             return ReplayStartResult.REPLAY_DISABLED;
         }
-        if (viewer == null || echo == null || echo.replayFrames().isEmpty() || echo.isExpired(config.createdAfterMillis())) {
+        if (viewer == null || echo == null || echo.replayFrames().isEmpty() || echo.isExpired()) {
             return ReplayStartResult.INVALID_ECHO;
         }
         if (!config.replayAllowDeadViewers() && viewer.isDead()) {

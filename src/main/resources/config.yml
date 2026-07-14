@@ -92,15 +92,8 @@ audio:
   pitch: 1.0
 
 limits:
-  # Legacy retention cutoff kept for migration compatibility. Explicit expires_at controls new Echoes.
-  retention-days: 30
   max-active-echoes: 500
   max-nearby-results: 8
-
-worlds:
-  # Legacy fallback. Prefer echoes.worlds above.
-  enabled-worlds: []
-  disabled-worlds: []
 
 messages:
   prefix: "&8[&bEchoes&8]&r "
@@ -120,7 +113,3 @@ messages:
   replay-missing-world: "&cThat echo's world is not loaded."
   admin-reloaded: "&aEchoes configuration reloaded."
   admin-deleted: "&aEcho deleted."
-
-premium:
-  enabled: false
-  reserved: []

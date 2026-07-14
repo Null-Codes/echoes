@@ -124,20 +124,19 @@ public final class DatabaseService {
         }).whenComplete((ignored, throwable) -> logFailure("update echo stats " + echoId, throwable));
     }
 
-    public CompletableFuture<List<Echo>> loadNonExpiredEchoes(long createdAfterMillis) {
+    public CompletableFuture<List<Echo>> loadNonExpiredEchoes() {
         return run(connection -> {
             String sql = """
                     SELECT id, type, theme, world_uuid, world_name, x, y, z, yaw, pitch,
                            victim_uuid, victim_name, killer_uuid, killer_name, created_at, expires_at,
                            frames, metadata, discovery_count, playback_count
                     FROM echoes
-                    WHERE created_at >= ? AND (expires_at IS NULL OR expires_at > ?)
+                    WHERE expires_at IS NULL OR expires_at > ?
                     ORDER BY created_at DESC
                     """;
             List<Echo> echoes = new ArrayList<>();
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                statement.setLong(1, createdAfterMillis);
-                statement.setLong(2, System.currentTimeMillis());
+                statement.setLong(1, System.currentTimeMillis());
                 try (ResultSet resultSet = statement.executeQuery()) {
                     while (resultSet.next()) {
                         try {
@@ -167,15 +166,11 @@ public final class DatabaseService {
         }).whenComplete((ignored, throwable) -> logFailure("delete echo " + echoId, throwable));
     }
 
-    public CompletableFuture<Void> purgeExpired(long createdAfterMillis) {
-        if (createdAfterMillis <= 0L) {
-            return CompletableFuture.completedFuture(null);
-        }
+    public CompletableFuture<Void> purgeExpired() {
         return this.<Void>run(connection -> {
             try (PreparedStatement statement = connection.prepareStatement(
-                    "DELETE FROM echoes WHERE created_at < ? OR (expires_at IS NOT NULL AND expires_at <= ?)")) {
-                statement.setLong(1, createdAfterMillis);
-                statement.setLong(2, System.currentTimeMillis());
+                    "DELETE FROM echoes WHERE expires_at IS NOT NULL AND expires_at <= ?")) {
+                statement.setLong(1, System.currentTimeMillis());
                 statement.executeUpdate();
             }
             return null;

@@ -78,13 +78,13 @@ public final class EchoService {
     }
 
     public void loadFromStorage() {
-        databaseService.loadNonExpiredEchoes(config.createdAfterMillis()).thenAccept(loaded -> {
+        databaseService.loadNonExpiredEchoes().thenAccept(loaded -> {
             Bukkit.getScheduler().runTask(plugin, () -> {
                 echoes.clear();
                 spatialIndex.clear();
                 unresolvedWorldWarnings.clear();
                 loaded.stream()
-                        .filter(echo -> !echo.isExpired(config.createdAfterMillis()))
+                        .filter(echo -> !echo.isExpired())
                         .filter(echo -> config.isWorldEnabled(echo.location()))
                         .limit(config.maxActiveGlobal())
                         .forEach(this::activateLoadedEcho);
@@ -95,7 +95,7 @@ public final class EchoService {
             plugin.getLogger().log(Level.SEVERE, "Could not load echoes.", throwable);
             return null;
         });
-        databaseService.purgeExpired(config.createdAfterMillis());
+        databaseService.purgeExpired();
     }
 
     public CompletionStage<EchoCreationResult> create(EchoCreationRequest request) {
@@ -240,7 +240,7 @@ public final class EchoService {
         double radiusSquared = radius * radius;
         return spatialIndex.nearby(location, radius).stream()
                 .map(echoes::get)
-                .filter(echo -> echo != null && !echo.isExpired(config.createdAfterMillis()))
+                .filter(echo -> echo != null && !echo.isExpired())
                 .filter(echo -> sameWorld(location, echo.location().toLocation()))
                 .filter(echo -> location.distanceSquared(echo.location().toLocation()) <= radiusSquared)
                 .sorted(Comparator.comparingDouble(echo -> location.distanceSquared(echo.location().toLocation())))
@@ -456,15 +456,14 @@ public final class EchoService {
         }
         cleanupRunning = true;
         List<Echo> expired = new ArrayList<>();
-        long cutoff = config.createdAfterMillis();
         for (Echo echo : echoes.values()) {
-            if (echo.isExpired(cutoff)) {
+            if (echo.isExpired()) {
                 expired.add(echo);
             }
         }
         if (expired.isEmpty()) {
             cleanupRunning = false;
-            databaseService.purgeExpired(cutoff);
+            databaseService.purgeExpired();
             return;
         }
         CompletableFuture<?>[] deletions = expired.stream()
@@ -477,7 +476,7 @@ public final class EchoService {
                 return;
             }
             plugin.getLogger().info("Expiration cleanup removed " + expired.size() + " Echo(es). " + debugSummary());
-            databaseService.purgeExpired(cutoff);
+            databaseService.purgeExpired();
         }));
     }
 
