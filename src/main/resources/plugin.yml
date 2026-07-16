@@ -15,6 +15,9 @@ permissions:
   echoes.replay:
     description: Allows replaying echoes.
     default: true
+  echoes.history:
+    description: Allows searching public world history.
+    default: true
   echoes.toggle:
     description: Allows toggling personal echo discovery effects.
     default: true
