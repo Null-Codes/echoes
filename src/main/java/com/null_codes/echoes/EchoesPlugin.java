@@ -48,6 +48,7 @@ public final class EchoesPlugin extends JavaPlugin {
             replayRecorderService,
             discoveryService,
             replayPlaybackService);
+    landmarkService = new LandmarkService(this, echoesConfig, databaseService, echoService);
     investigationService =
         new InvestigationService(this, echoesConfig, databaseService, replayPlaybackService);
     ambientService =
