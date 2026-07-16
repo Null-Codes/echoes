@@ -6,6 +6,35 @@ recording:
 database:
   file: echoes.db
 
+# Durable world history. Event names match HistoryEventType and can be extended by future modules.
+history:
+  enabled: true
+  enabled-types:
+    - block_place
+    - block_break
+    - block_ignite
+    - block_burn
+    - explosion
+    - container_open
+    - player_death
+    - player_kill
+    - player_advancement
+    - player_discovery
+    - combat_damage
+    - boss_kill
+    - raid
+    - custom
+  storage:
+    batch-size: 100
+    maximum-queue-size: 10000
+    flush-interval-ticks: 20
+  retention:
+    # Zero keeps history forever.
+    days: 365
+    cleanup-interval-minutes: 60
+  capture:
+    exploration-distance-blocks: 256.0
+    minimum-combat-damage: 2.0
 echoes:
   enabled: true
   death:

@@ -1,9 +1,13 @@
 package com.null_codes.echoes;
 
+import com.null_codes.echoes.api.EchoesHistoryApi;
 import com.null_codes.echoes.command.AdminCommand;
 import com.null_codes.echoes.command.EchoCommand;
 import com.null_codes.echoes.config.EchoesConfig;
 import com.null_codes.echoes.db.DatabaseService;
+import com.null_codes.echoes.history.HistoryCaptureListener;
+import com.null_codes.echoes.history.HistoryRepository;
+import com.null_codes.echoes.history.HistoryService;
 import com.null_codes.echoes.investigation.InvestigationService;
 import com.null_codes.echoes.landmark.LandmarkService;
 import com.null_codes.echoes.listener.DeathEchoListener;
@@ -13,12 +17,15 @@ import com.null_codes.echoes.service.EchoService;
 import com.null_codes.echoes.service.ReplayPlaybackService;
 import com.null_codes.echoes.service.ReplayRecorderService;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
+import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class EchoesPlugin extends JavaPlugin {
 
   private EchoesConfig echoesConfig;
   private DatabaseService databaseService;
+  private HistoryRepository historyRepository;
+  private HistoryService historyService;
   private ReplayRecorderService replayRecorderService;
   private EchoService echoService;
   private DiscoveryService discoveryService;
@@ -36,6 +43,8 @@ public final class EchoesPlugin extends JavaPlugin {
 
     databaseService = new DatabaseService(this);
     databaseService.start(echoesConfig);
+    historyRepository = new HistoryRepository(this);
+    historyRepository.start(echoesConfig);
 
     replayRecorderService = new ReplayRecorderService(this, echoesConfig);
     discoveryService = new DiscoveryService(this, databaseService);
@@ -49,6 +58,7 @@ public final class EchoesPlugin extends JavaPlugin {
             discoveryService,
             replayPlaybackService);
     landmarkService = new LandmarkService(this, echoesConfig, databaseService, echoService);
+    historyService = new HistoryService(this, historyRepository);
     investigationService =
         new InvestigationService(this, echoesConfig, databaseService, replayPlaybackService);
     ambientService =
@@ -62,6 +72,10 @@ public final class EchoesPlugin extends JavaPlugin {
             this);
     getServer().getPluginManager().registerEvents(replayPlaybackService, this);
     getServer().getPluginManager().registerEvents(investigationService, this);
+    getServer().getPluginManager().registerEvents(new HistoryCaptureListener(historyService), this);
+    getServer()
+        .getServicesManager()
+        .register(EchoesHistoryApi.class, historyService, this, ServicePriority.Normal);
 
     discoveryService.loadFromStorage();
     echoService.loadFromStorage();
@@ -70,6 +84,7 @@ public final class EchoesPlugin extends JavaPlugin {
     replayRecorderService.start();
     ambientService.start();
     investigationService.startCleanupTask();
+    historyService.start();
 
     registerCommands();
   }
@@ -91,6 +106,12 @@ public final class EchoesPlugin extends JavaPlugin {
     if (echoService != null) {
       echoService.clear();
     }
+    if (historyService != null) {
+      historyService.shutdown();
+    }
+    if (historyRepository != null) {
+      historyRepository.shutdown();
+    }
     if (databaseService != null) {
       databaseService.shutdown();
     }
@@ -106,6 +127,11 @@ public final class EchoesPlugin extends JavaPlugin {
     ambientService.restart();
     echoService.startCleanupTask();
     echoService.purgeExpiredInMemory();
+    historyService.restart();
+  }
+
+  public EchoesHistoryApi historyApi() {
+    return historyService;
   }
 
   private void registerCommands() {
