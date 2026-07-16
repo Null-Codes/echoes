@@ -91,7 +91,7 @@ public final class HistoryService implements EchoesHistoryApi {
       return CompletableFuture.completedFuture(null);
     }
     List<HistoryEvent> batch = new ArrayList<>(settings.batchSize());
-    while (batch.size() < settings.batchSize()) {
+    while (true) {
       HistoryEvent event = pending.poll();
       if (event == null) {
         break;
