@@ -6,6 +6,7 @@ import com.null_codes.echoes.command.EchoCommand;
 import com.null_codes.echoes.command.HistoryCommand;
 import com.null_codes.echoes.config.EchoesConfig;
 import com.null_codes.echoes.db.DatabaseService;
+import com.null_codes.echoes.history.CombatHistoryListener;
 import com.null_codes.echoes.history.HistoryCaptureListener;
 import com.null_codes.echoes.history.HistoryRepository;
 import com.null_codes.echoes.history.HistoryService;
@@ -27,6 +28,7 @@ public final class EchoesPlugin extends JavaPlugin {
   private DatabaseService databaseService;
   private HistoryRepository historyRepository;
   private HistoryService historyService;
+  private CombatHistoryListener combatHistoryListener;
   private ReplayRecorderService replayRecorderService;
   private EchoService echoService;
   private DiscoveryService discoveryService;
@@ -60,6 +62,7 @@ public final class EchoesPlugin extends JavaPlugin {
             replayPlaybackService);
     landmarkService = new LandmarkService(this, echoesConfig, databaseService, echoService);
     historyService = new HistoryService(this, historyRepository);
+    combatHistoryListener = new CombatHistoryListener(this, historyService);
     investigationService =
         new InvestigationService(this, echoesConfig, databaseService, replayPlaybackService);
     ambientService =
@@ -74,6 +77,7 @@ public final class EchoesPlugin extends JavaPlugin {
     getServer().getPluginManager().registerEvents(replayPlaybackService, this);
     getServer().getPluginManager().registerEvents(investigationService, this);
     getServer().getPluginManager().registerEvents(new HistoryCaptureListener(historyService), this);
+    getServer().getPluginManager().registerEvents(combatHistoryListener, this);
     getServer()
         .getServicesManager()
         .register(EchoesHistoryApi.class, historyService, this, ServicePriority.Normal);
@@ -86,6 +90,7 @@ public final class EchoesPlugin extends JavaPlugin {
     ambientService.start();
     investigationService.startCleanupTask();
     historyService.start();
+    combatHistoryListener.start();
 
     registerCommands();
   }
@@ -106,6 +111,9 @@ public final class EchoesPlugin extends JavaPlugin {
     }
     if (echoService != null) {
       echoService.clear();
+    }
+    if (combatHistoryListener != null) {
+      combatHistoryListener.stop();
     }
     if (historyService != null) {
       historyService.shutdown();

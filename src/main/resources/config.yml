@@ -21,6 +21,7 @@ history:
     - player_advancement
     - player_discovery
     - combat_damage
+    - battle
     - boss_kill
     - raid
     - custom

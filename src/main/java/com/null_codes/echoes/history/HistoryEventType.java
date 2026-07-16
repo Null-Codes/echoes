@@ -15,6 +15,7 @@ public enum HistoryEventType {
   PLAYER_ADVANCEMENT,
   PLAYER_DISCOVERY,
   COMBAT_DAMAGE,
+  BATTLE,
   BOSS_KILL,
   RAID,
   CUSTOM
