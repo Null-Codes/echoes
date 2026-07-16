@@ -1,5 +1,6 @@
 package com.null_codes.echoes.service;
 
+import com.null_codes.echoes.api.EchoesReplayApi;
 import com.null_codes.echoes.config.EchoesConfig;
 import com.null_codes.echoes.model.Echo;
 import com.null_codes.echoes.model.ReplayFrame;
@@ -41,7 +42,7 @@ import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
-public final class ReplayPlaybackService implements Listener {
+public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
   private static final double LABEL_Y_OFFSET = 2.1D;
 
   private final JavaPlugin plugin;

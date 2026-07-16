@@ -1,6 +1,8 @@
 package com.null_codes.echoes;
 
 import com.null_codes.echoes.api.EchoesHistoryApi;
+import com.null_codes.echoes.api.EchoesLandmarkApi;
+import com.null_codes.echoes.api.EchoesReplayApi;
 import com.null_codes.echoes.command.AdminCommand;
 import com.null_codes.echoes.command.EchoCommand;
 import com.null_codes.echoes.command.HistoryAdminCommand;
@@ -88,6 +90,12 @@ public final class EchoesPlugin extends JavaPlugin {
     getServer()
         .getServicesManager()
         .register(EchoesHistoryApi.class, historyService, this, ServicePriority.Normal);
+    getServer()
+        .getServicesManager()
+        .register(EchoesReplayApi.class, replayPlaybackService, this, ServicePriority.Normal);
+    getServer()
+        .getServicesManager()
+        .register(EchoesLandmarkApi.class, landmarkService, this, ServicePriority.Normal);
 
     discoveryService.loadFromStorage();
     echoService.loadFromStorage();

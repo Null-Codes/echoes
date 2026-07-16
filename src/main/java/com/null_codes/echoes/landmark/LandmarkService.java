@@ -5,6 +5,7 @@ import com.null_codes.echoes.ambient.AmbientMemoryClusterer;
 import com.null_codes.echoes.ambient.AmbientMemorySettings;
 import com.null_codes.echoes.ambient.AmbientSignificanceScorer;
 import com.null_codes.echoes.ambient.PublicHistoryFilter;
+import com.null_codes.echoes.api.EchoesLandmarkApi;
 import com.null_codes.echoes.config.EchoesConfig;
 import com.null_codes.echoes.db.DatabaseService;
 import com.null_codes.echoes.history.HistoryEvent;
@@ -24,7 +25,7 @@ import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
-public final class LandmarkService {
+public final class LandmarkService implements EchoesLandmarkApi {
   private final JavaPlugin plugin;
   private final EchoesConfig config;
   private final DatabaseService databaseService;
