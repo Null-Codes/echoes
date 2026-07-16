@@ -416,7 +416,7 @@ public final class ReplayPlaybackService implements Listener {
                   entity.setCollidable(false);
                   entity.setCanPickupItems(false);
                   entity.setGlowing(config.ghostGlowing());
-                  entity.setInvisible(false);
+                  entity.setInvisible(config.ghostTransparency());
                   entity.setCustomName(null);
                   entity.setCustomNameVisible(false);
                   entity.setDescription(net.kyori.adventure.text.Component.empty());

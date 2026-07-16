@@ -151,7 +151,8 @@ investigation:
 
 ghost:
   glowing: false
-  transparency: true
+  # Hides the mannequin body while preserving equipment when enabled.
+  transparency: false
   show-name: false
 
 particles:
