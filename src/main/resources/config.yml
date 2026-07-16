@@ -1,12 +1,10 @@
+---
 recording:
   enabled: true
   interval-ticks: 5
   duration-seconds: 15
-
 database:
-  file: echoes.db
-
-# Durable world history. Event names match HistoryEventType and can be extended by future modules.
+  file: "echoes.db"
 history:
   enabled: true
   enabled-types:
@@ -33,7 +31,6 @@ history:
     maximum-queue-size: 10000
     flush-interval-ticks: 20
   retention:
-    # Zero keeps history forever.
     days: 365
     cleanup-interval-minutes: 60
   capture:
@@ -62,11 +59,9 @@ echoes:
     max-active-global: 10000
     max-active-per-chunk: 5
     max-created-per-player-per-hour: 20
-    # Supported: reject-new, remove-oldest. Global remove-oldest uses the oldest active cached Echo.
-    overflow-strategy: reject-new
+    overflow-strategy: "reject-new"
   expiration:
     enabled: true
-    # Zero days means the Echo never expires.
     default-days: 30
     pvp-days: 60
     pve-days: 30
@@ -74,32 +69,26 @@ echoes:
     admin-created-days: 0
     cleanup-interval-minutes: 30
   worlds:
-    # Supported: denylist, allowlist. Entries may be world names or UUID strings.
-    mode: denylist
+    mode: "denylist"
     allowlist: []
     denylist: []
-
 discovery:
   enabled: true
   radius-blocks: 24.0
   check-interval-ticks: 40
-
 ambient:
   enabled: true
   interval-ticks: 100
   radius-blocks: 32.0
   chance: 0.35
-  particle: soul_fire_flame
+  particle: "soul_fire_flame"
   particle-count: 4
-  sound: block.amethyst_block.chime
+  sound: "block.amethyst_block.chime"
   sound-chance: 0.18
   sound-volume: 0.35
   sound-pitch: 1.45
-
-
 landmarks:
   enabled: true
-  # Automatic candidate scans are conservative and disabled by default; admins can create candidates manually.
   automatic-candidates: false
   auto-activate: false
   maximum-radius-blocks: 96.0
@@ -107,7 +96,6 @@ landmarks:
   entry-cooldown-seconds: 900
   maximum-source-echoes: 12
   cluster-window-seconds: 600
-  # Privacy: false anonymizes participants unless the viewer has echoes.landmark.participants.
   public-participant-names: false
   history:
     cluster-radius-blocks: 32.0
@@ -120,7 +108,6 @@ replay:
   enabled: true
   max-global-sessions: 20
   one-session-per-player: true
-  # If false, starting another replay while one is active rejects the new replay.
   replace-existing-session: true
   ticks-per-frame: 1
   playback:
@@ -129,56 +116,44 @@ replay:
   auto-stop-on-disconnect: true
   auto-stop-on-world-change: true
   allow-dead-viewers: false
-  # Zero disables distance checks during replay.
   max-distance-blocks: 0.0
   label-format: "&7Echo of &f%victim%"
-
-
 investigation:
   enabled: true
   max-concurrent-sessions: 20
-  # If false, starting another investigation while one is active keeps the existing session.
   replace-existing-session: true
-  # Sessions expire after this many seconds without command interaction.
   session-timeout-seconds: 900
-  # Maximum rows shown per search page. Lower values reduce chat spam and memory use.
   search-page-size: 8
-  # Maximum Echo records loaded for one context replay dataset.
   max-replay-records: 8
-  # Maximum search/context radius in blocks.
   max-radius-blocks: 96.0
-  # Radius used when building replay context around a selected Echo.
   replay-radius-blocks: 32.0
-  # Maximum allowed time window for investigation queries, in seconds.
   max-time-window-seconds: 3600
-  # Time before and after the selected Echo included in context replay, in seconds.
   replay-window-seconds: 120
   default-playback-speed: 1.0
-  allowed-playback-speeds: [0.25, 0.5, 1.0, 2.0, 4.0, 8.0]
+  allowed-playback-speeds:
+  - 0.25
+  - 0.5
+  - 1.0
+  - 2.0
+  - 4.0
+  - 8.0
   stop-on-world-change: true
-  # Blocks above the recorded location to check for a safe teleport spot.
   safe-teleport-search-distance: 6
-
 ghost:
   glowing: false
   transparency: true
   show-name: false
-
 particles:
   enabled: true
-  # Supported themes: ghost, soul, battle, ancient, peaceful.
-  theme: ghost
+  theme: "ghost"
   intensity: 1.0
-
 audio:
   enabled: true
   volume: 1.0
   pitch: 1.0
-
 limits:
   max-active-echoes: 500
   max-nearby-results: 8
-
 messages:
   prefix: "&8[&bEchoes&8]&r "
   discovery: "&7You feel the world remember something nearby..."

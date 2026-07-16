@@ -45,4 +45,8 @@ spotless {
         googleJavaFormat()
         formatAnnotations()
     }
+    yaml {
+        target("src/main/resources/*.yml")
+        jackson()
+    }
 }
