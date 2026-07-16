@@ -106,6 +106,13 @@ landmarks:
   cluster-window-seconds: 600
   # Privacy: false anonymizes participants unless the viewer has echoes.landmark.participants.
   public-participant-names: false
+  history:
+    cluster-radius-blocks: 32.0
+    cluster-window-days: 30
+    minimum-anchor-significance: 60.0
+    minimum-cluster-score: 200.0
+    minimum-events: 4
+    maximum-source-events: 30
 replay:
   enabled: true
   max-global-sessions: 20

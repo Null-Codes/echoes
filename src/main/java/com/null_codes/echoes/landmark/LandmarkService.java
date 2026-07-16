@@ -7,6 +7,7 @@ import com.null_codes.echoes.ambient.AmbientSignificanceScorer;
 import com.null_codes.echoes.ambient.PublicHistoryFilter;
 import com.null_codes.echoes.config.EchoesConfig;
 import com.null_codes.echoes.db.DatabaseService;
+import com.null_codes.echoes.history.HistoryEvent;
 import com.null_codes.echoes.model.Echo;
 import com.null_codes.echoes.model.EchoLocation;
 import com.null_codes.echoes.service.EchoService;
@@ -108,6 +109,56 @@ public final class LandmarkService {
             now);
     landmarks.put(landmark.id(), landmark);
     return databaseService.saveLandmark(landmark).thenApply(ignored -> landmark);
+  }
+
+  public CompletionStage<Landmark> createFromHistory(
+      List<HistoryEvent> events, double radius, LandmarkStatus status) {
+    if (events.isEmpty()) {
+      return java.util.concurrent.CompletableFuture.failedFuture(
+          new IllegalArgumentException("History landmark requires source events"));
+    }
+    HistoryLandmarkLoreGenerator generator = new HistoryLandmarkLoreGenerator();
+    HistoryEvent anchor =
+        events.stream().max(Comparator.comparingDouble(HistoryEvent::significance)).orElseThrow();
+    double x = events.stream().mapToDouble(HistoryEvent::x).average().orElse(anchor.x());
+    double y = events.stream().mapToDouble(HistoryEvent::y).average().orElse(anchor.y());
+    double z = events.stream().mapToDouble(HistoryEvent::z).average().orElse(anchor.z());
+    long now = System.currentTimeMillis();
+    Landmark landmark =
+        new Landmark(
+            UUID.randomUUID(),
+            generator.automaticName(events),
+            new EchoLocation(anchor.worldId(), anchor.worldName(), x, y, z, 0.0F, 0.0F),
+            Math.min(radius, config.landmarkMaximumRadius()),
+            LandmarkSource.HISTORY_CLUSTER,
+            status,
+            events.stream().mapToDouble(HistoryEvent::significance).sum(),
+            now,
+            events.stream().mapToLong(HistoryEvent::occurredAtMillis).min().orElse(now),
+            events.stream().mapToLong(HistoryEvent::occurredAtMillis).max().orElse(now),
+            events.stream().map(HistoryEvent::id).toList(),
+            generator.summary(events),
+            generator.lore(events),
+            "",
+            null,
+            false,
+            now);
+    landmarks.put(landmark.id(), landmark);
+    return databaseService.saveLandmark(landmark).thenApply(ignored -> landmark);
+  }
+
+  public boolean hasLandmarkNear(HistoryEvent event, double radius) {
+    double radiusSquared = radius * radius;
+    return landmarks.values().stream()
+        .filter(landmark -> landmark.status() != LandmarkStatus.REJECTED)
+        .filter(landmark -> landmark.status() != LandmarkStatus.ARCHIVED)
+        .filter(landmark -> landmark.center().worldId().equals(event.worldId()))
+        .anyMatch(
+            landmark -> {
+              double dx = landmark.center().x() - event.x();
+              double dz = landmark.center().z() - event.z();
+              return dx * dx + dz * dz <= radiusSquared;
+            });
   }
 
   public Optional<Landmark> find(String idOrName) {

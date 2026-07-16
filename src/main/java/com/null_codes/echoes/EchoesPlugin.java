@@ -13,6 +13,7 @@ import com.null_codes.echoes.history.HistoryCaptureListener;
 import com.null_codes.echoes.history.HistoryRepository;
 import com.null_codes.echoes.history.HistoryService;
 import com.null_codes.echoes.investigation.InvestigationService;
+import com.null_codes.echoes.landmark.HistoryLandmarkPromoter;
 import com.null_codes.echoes.landmark.LandmarkService;
 import com.null_codes.echoes.listener.DeathEchoListener;
 import com.null_codes.echoes.service.AmbientService;
@@ -32,6 +33,7 @@ public final class EchoesPlugin extends JavaPlugin {
   private HistoryService historyService;
   private CombatHistoryListener combatHistoryListener;
   private HistoryAmbientService historyAmbientService;
+  private HistoryLandmarkPromoter historyLandmarkPromoter;
   private ReplayRecorderService replayRecorderService;
   private EchoService echoService;
   private DiscoveryService discoveryService;
@@ -67,6 +69,7 @@ public final class EchoesPlugin extends JavaPlugin {
     historyService = new HistoryService(this, historyRepository);
     combatHistoryListener = new CombatHistoryListener(this, historyService);
     historyAmbientService = new HistoryAmbientService(this, historyService);
+    historyLandmarkPromoter = new HistoryLandmarkPromoter(this, historyService, landmarkService);
     investigationService =
         new InvestigationService(this, echoesConfig, databaseService, replayPlaybackService);
     ambientService =
@@ -96,6 +99,7 @@ public final class EchoesPlugin extends JavaPlugin {
     historyService.start();
     combatHistoryListener.start();
     historyAmbientService.start();
+    historyLandmarkPromoter.start();
 
     registerCommands();
   }
@@ -116,6 +120,9 @@ public final class EchoesPlugin extends JavaPlugin {
     }
     if (echoService != null) {
       echoService.clear();
+    }
+    if (historyLandmarkPromoter != null) {
+      historyLandmarkPromoter.stop();
     }
     if (historyAmbientService != null) {
       historyAmbientService.stop();
@@ -146,6 +153,7 @@ public final class EchoesPlugin extends JavaPlugin {
     echoService.purgeExpiredInMemory();
     historyService.restart();
     historyAmbientService.start();
+    historyLandmarkPromoter.start();
   }
 
   public EchoesHistoryApi historyApi() {
