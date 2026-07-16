@@ -14,6 +14,7 @@ import com.null_codes.echoes.replay.event.ReplayFinishEvent;
 import com.null_codes.echoes.replay.event.ReplayFrameEvent;
 import com.null_codes.echoes.replay.event.ReplayStartEvent;
 import com.null_codes.echoes.util.MessageUtil;
+import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -26,8 +27,8 @@ import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.SoundCategory;
 import org.bukkit.World;
-import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.EventHandler;
@@ -37,7 +38,6 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.WorldUnloadEvent;
 import org.bukkit.inventory.EntityEquipment;
-import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -97,12 +97,12 @@ public final class ReplayPlaybackService implements Listener {
     try {
       ReplayPlaybackSettings settings =
           new ReplayPlaybackSettings(config.replayTicksPerFrame(), speed);
-      ArmorStand stand = spawnStand(start, firstFrame);
+      Mannequin mannequin = spawnMannequin(start, firstFrame, echo);
       TextDisplay label = spawnLabel(start, echo);
       List<Entity> entities = new ArrayList<>();
-      entities.add(stand);
+      entities.add(mannequin);
       entities.add(label);
-      hideFromNonViewers(viewer, entities);
+      showOnlyTo(viewer, entities);
 
       UUID sessionId = UUID.randomUUID();
       ReplaySession session =
@@ -318,18 +318,18 @@ public final class ReplayPlaybackService implements Listener {
 
   private void renderFrame(
       ReplaySession session, Player viewer, ReplayFrame frame, Location location, int frameIndex) {
-    ArmorStand stand = session.stand();
+    Mannequin mannequin = session.mannequin();
     TextDisplay label = session.label();
-    if (stand == null || label == null || !stand.isValid() || !label.isValid()) {
+    if (mannequin == null || label == null || !mannequin.isValid() || !label.isValid()) {
       cancelSession(session.sessionId(), ReplayCancellationReason.ERROR, true);
       return;
     }
-    stand.teleport(location);
+    mannequin.teleport(location);
     label.teleport(location.clone().add(0.0D, LABEL_Y_OFFSET, 0.0D));
-    stand.setSneaking(frame.sneaking());
+    mannequin.setSneaking(frame.sneaking());
     ReplayEquipmentSnapshot equipment = ReplayEquipmentSnapshot.from(frame);
     if (equipment.differsFrom(session.lastEquipment())) {
-      applyEquipment(stand, equipment);
+      applyEquipment(mannequin, equipment);
       session.lastEquipment(equipment);
     }
     if (config.particlesEnabled() && session.tickCount() % particleCadence() == 0) {
@@ -398,31 +398,36 @@ public final class ReplayPlaybackService implements Listener {
     session.cancellationReason(reason);
   }
 
-  private ArmorStand spawnStand(Location location, ReplayFrame frame) {
-    ArmorStand stand =
+  private Mannequin spawnMannequin(Location location, ReplayFrame frame, Echo echo) {
+    Mannequin mannequin =
         location
             .getWorld()
             .spawn(
                 location,
-                ArmorStand.class,
-                armorStand -> {
-                  armorStand.setPersistent(false);
-                  armorStand.setGravity(false);
-                  armorStand.setSilent(true);
-                  armorStand.setInvulnerable(true);
-                  armorStand.setBasePlate(false);
-                  armorStand.setArms(true);
-                  armorStand.setMarker(true);
-                  armorStand.setCollidable(false);
-                  armorStand.setCanPickupItems(false);
-                  armorStand.setGlowing(config.ghostGlowing());
-                  armorStand.setInvisible(config.ghostTransparency());
-                  armorStand.setCustomName(null);
-                  armorStand.setCustomNameVisible(false);
-                  armorStand.addDisabledSlots(EquipmentSlot.values());
+                Mannequin.class,
+                entity -> {
+                  entity.setPersistent(false);
+                  entity.setVisibleByDefault(false);
+                  entity.setGravity(false);
+                  entity.setSilent(true);
+                  entity.setInvulnerable(true);
+                  entity.setImmovable(true);
+                  entity.setAI(false);
+                  entity.setCollidable(false);
+                  entity.setCanPickupItems(false);
+                  entity.setGlowing(config.ghostGlowing());
+                  entity.setInvisible(false);
+                  entity.setCustomName(null);
+                  entity.setCustomNameVisible(false);
+                  entity.setDescription(net.kyori.adventure.text.Component.empty());
+                  entity.setProfile(
+                      ResolvableProfile.resolvableProfile()
+                          .uuid(echo.victimUuid())
+                          .name(profileName(echo.victimName()))
+                          .build());
                 });
-    applyEquipment(stand, ReplayEquipmentSnapshot.from(frame));
-    return stand;
+    applyEquipment(mannequin, ReplayEquipmentSnapshot.from(frame));
+    return mannequin;
   }
 
   private TextDisplay spawnLabel(Location location, Echo echo) {
@@ -433,6 +438,7 @@ public final class ReplayPlaybackService implements Listener {
             TextDisplay.class,
             display -> {
               display.setPersistent(false);
+              display.setVisibleByDefault(false);
               display.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
               display.setSeeThrough(true);
               display.setShadowed(false);
@@ -445,8 +451,8 @@ public final class ReplayPlaybackService implements Listener {
             });
   }
 
-  private void applyEquipment(ArmorStand stand, ReplayEquipmentSnapshot snapshot) {
-    EntityEquipment equipment = stand.getEquipment();
+  private void applyEquipment(Mannequin mannequin, ReplayEquipmentSnapshot snapshot) {
+    EntityEquipment equipment = mannequin.getEquipment();
     if (equipment == null) {
       return;
     }
@@ -455,7 +461,10 @@ public final class ReplayPlaybackService implements Listener {
     equipment.setArmorContents(snapshot.armorContents());
   }
 
-  private void hideFromNonViewers(Player viewer, List<Entity> entities) {
+  private void showOnlyTo(Player viewer, List<Entity> entities) {
+    for (Entity entity : entities) {
+      viewer.showEntity(plugin, entity);
+    }
     for (Player player : Bukkit.getOnlinePlayers()) {
       if (player.getUniqueId().equals(viewer.getUniqueId())) {
         continue;
@@ -464,6 +473,13 @@ public final class ReplayPlaybackService implements Listener {
         player.hideEntity(plugin, entity);
       }
     }
+  }
+
+  private String profileName(String name) {
+    if (name == null || name.isBlank()) {
+      return "Echo";
+    }
+    return name.length() <= 16 ? name : name.substring(0, 16);
   }
 
   private void sendStartFailure(Player viewer, ReplayStartResult result) {
@@ -567,8 +583,8 @@ public final class ReplayPlaybackService implements Listener {
       tickCount++;
     }
 
-    private ArmorStand stand() {
-      return entities.get(0) instanceof ArmorStand stand ? stand : null;
+    private Mannequin mannequin() {
+      return entities.get(0) instanceof Mannequin mannequin ? mannequin : null;
     }
 
     private TextDisplay label() {
