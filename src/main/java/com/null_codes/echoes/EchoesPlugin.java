@@ -8,6 +8,7 @@ import com.null_codes.echoes.command.HistoryCommand;
 import com.null_codes.echoes.config.EchoesConfig;
 import com.null_codes.echoes.db.DatabaseService;
 import com.null_codes.echoes.history.CombatHistoryListener;
+import com.null_codes.echoes.history.HistoryAmbientService;
 import com.null_codes.echoes.history.HistoryCaptureListener;
 import com.null_codes.echoes.history.HistoryRepository;
 import com.null_codes.echoes.history.HistoryService;
@@ -30,6 +31,7 @@ public final class EchoesPlugin extends JavaPlugin {
   private HistoryRepository historyRepository;
   private HistoryService historyService;
   private CombatHistoryListener combatHistoryListener;
+  private HistoryAmbientService historyAmbientService;
   private ReplayRecorderService replayRecorderService;
   private EchoService echoService;
   private DiscoveryService discoveryService;
@@ -64,6 +66,7 @@ public final class EchoesPlugin extends JavaPlugin {
     landmarkService = new LandmarkService(this, echoesConfig, databaseService, echoService);
     historyService = new HistoryService(this, historyRepository);
     combatHistoryListener = new CombatHistoryListener(this, historyService);
+    historyAmbientService = new HistoryAmbientService(this, historyService);
     investigationService =
         new InvestigationService(this, echoesConfig, databaseService, replayPlaybackService);
     ambientService =
@@ -92,6 +95,7 @@ public final class EchoesPlugin extends JavaPlugin {
     investigationService.startCleanupTask();
     historyService.start();
     combatHistoryListener.start();
+    historyAmbientService.start();
 
     registerCommands();
   }
@@ -112,6 +116,9 @@ public final class EchoesPlugin extends JavaPlugin {
     }
     if (echoService != null) {
       echoService.clear();
+    }
+    if (historyAmbientService != null) {
+      historyAmbientService.stop();
     }
     if (combatHistoryListener != null) {
       combatHistoryListener.stop();
@@ -138,6 +145,7 @@ public final class EchoesPlugin extends JavaPlugin {
     echoService.startCleanupTask();
     echoService.purgeExpiredInMemory();
     historyService.restart();
+    historyAmbientService.start();
   }
 
   public EchoesHistoryApi historyApi() {

@@ -36,6 +36,14 @@ history:
   capture:
     exploration-distance-blocks: 256.0
     minimum-combat-damage: 2.0
+  ambient:
+    enabled: true
+    interval-ticks: 200
+    radius-blocks: 36.0
+    chance: 0.2
+    minimum-significance: 15.0
+    lifetime-ticks: 100
+    cooldown-seconds: 3600
 echoes:
   enabled: true
   death:
