@@ -2,6 +2,7 @@ package com.null_codes.echoes.command;
 
 import static com.mojang.brigadier.Command.SINGLE_SUCCESS;
 
+import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -68,6 +69,26 @@ public final class EchoCommand {
                               return SINGLE_SUCCESS;
                             }))
                 .then(
+                    Commands.literal("pause")
+                        .executes(
+                            context -> {
+                              pauseReplay(player(context.getSource()));
+                              return SINGLE_SUCCESS;
+                            }))
+                .then(
+                    Commands.literal("resume")
+                        .executes(
+                            context -> {
+                              resumeReplay(player(context.getSource()));
+                              return SINGLE_SUCCESS;
+                            }))
+                .then(
+                    Commands.literal("speed")
+                        .then(
+                            Commands.argument(
+                                    "multiplier", DoubleArgumentType.doubleArg(0.1D, 8.0D))
+                                .executes(this::replaySpeed)))
+                .then(
                     Commands.argument("id", StringArgumentType.word())
                         .suggests((context, builder) -> suggestEchoIds(builder))
                         .executes(this::replay)))
@@ -105,6 +126,8 @@ public final class EchoCommand {
     MessageUtil.send(player, config, "&7/echo nearby &8- &fList nearby echoes.");
     MessageUtil.send(player, config, "&7/echo replay <id> &8- &fReplay an echo.");
     MessageUtil.send(player, config, "&7/echo replay stop &8- &fStop your active replay.");
+    MessageUtil.send(player, config, "&7/echo replay pause|resume &8- &fControl playback.");
+    MessageUtil.send(player, config, "&7/echo replay speed <0.1-8> &8- &fSet playback speed.");
     MessageUtil.send(player, config, "&7/echo toggle &8- &fToggle discovery effects.");
     MessageUtil.send(player, config, "&7/echo memories on|off &8- &fToggle ambient memories.");
     MessageUtil.send(player, config, "&7/echo landmark nearby &8- &fShow public landmarks nearby.");
@@ -202,6 +225,36 @@ public final class EchoCommand {
     }
     MessageUtil.send(player, config, "&6" + landmark.displayName());
     MessageUtil.send(player, config, "&7" + landmark.lore());
+    return SINGLE_SUCCESS;
+  }
+
+  private void pauseReplay(Player player) {
+    MessageUtil.send(
+        player,
+        config,
+        replayPlaybackService.pause(player.getUniqueId())
+            ? "&7Replay paused."
+            : "&cYou do not have an active playing replay.");
+  }
+
+  private void resumeReplay(Player player) {
+    MessageUtil.send(
+        player,
+        config,
+        replayPlaybackService.resume(player.getUniqueId())
+            ? "&7Replay resumed."
+            : "&cYou do not have a paused replay.");
+  }
+
+  private int replaySpeed(CommandContext<CommandSourceStack> context) {
+    Player player = player(context.getSource());
+    double speed = DoubleArgumentType.getDouble(context, "multiplier");
+    MessageUtil.send(
+        player,
+        config,
+        replayPlaybackService.setSpeed(player.getUniqueId(), speed)
+            ? "&7Replay speed set to &f" + speed + "x&7."
+            : "&cYou do not have an active replay.");
     return SINGLE_SUCCESS;
   }
 
