@@ -25,11 +25,19 @@ permissions:
     description: Allows all Echoes admin actions.
     default: op
     children:
-      echoes.admin.list: true
+      echoes.admin.history:
+    description: Allows viewing history storage statistics and debug state.
+    default: op
+  echoes.admin.history.cleanup:
+    description: Allows permanently cleaning up old history events.
+    default: op
+  echoes.admin.list: true
       echoes.admin.inspect: true
       echoes.admin.teleport: true
       echoes.admin.delete: true
       echoes.admin.reload: true
+      echoes.admin.history: true
+      echoes.admin.history.cleanup: true
       echoes.admin.investigate: true
       echoes.admin.investigate.replay: true
       echoes.admin.investigate.teleport: true
@@ -40,6 +48,12 @@ permissions:
       echoes.admin.landmark.edit: true
       echoes.admin.landmark.manage: true
       echoes.admin.landmark.hidden: true
+  echoes.admin.history:
+    description: Allows viewing history storage statistics and debug state.
+    default: op
+  echoes.admin.history.cleanup:
+    description: Allows permanently cleaning up old history events.
+    default: op
   echoes.admin.list:
     description: Allows listing stored echoes.
     default: op

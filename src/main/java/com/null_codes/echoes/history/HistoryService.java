@@ -130,6 +130,10 @@ public final class HistoryService implements EchoesHistoryApi {
     return repository.query(query);
   }
 
+  public CompletionStage<Long> purgeBefore(long cutoffMillis) {
+    return repository.deleteBefore(cutoffMillis);
+  }
+
   @Override
   public CompletionStage<HistoryStorageStats> storageStats() {
     return repository.stats();

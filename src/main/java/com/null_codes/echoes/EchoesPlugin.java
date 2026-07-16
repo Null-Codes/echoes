@@ -3,6 +3,7 @@ package com.null_codes.echoes;
 import com.null_codes.echoes.api.EchoesHistoryApi;
 import com.null_codes.echoes.command.AdminCommand;
 import com.null_codes.echoes.command.EchoCommand;
+import com.null_codes.echoes.command.HistoryAdminCommand;
 import com.null_codes.echoes.command.HistoryCommand;
 import com.null_codes.echoes.config.EchoesConfig;
 import com.null_codes.echoes.db.DatabaseService;
@@ -148,6 +149,8 @@ public final class EchoesPlugin extends JavaPlugin {
         new EchoCommand(
             echoesConfig, echoService, discoveryService, replayPlaybackService, landmarkService);
     HistoryCommand historyCommand = new HistoryCommand(this, echoesConfig, historyService);
+    HistoryAdminCommand historyAdminCommand =
+        new HistoryAdminCommand(this, echoesConfig, historyService);
     AdminCommand adminCommand =
         new AdminCommand(this, echoesConfig, echoService, investigationService, landmarkService);
     getLifecycleManager()
@@ -161,6 +164,9 @@ public final class EchoesPlugin extends JavaPlugin {
                   .registrar()
                   .register(
                       historyCommand.build().build(), "Search the world's persistent history.");
+              event
+                  .registrar()
+                  .register(historyAdminCommand.build().build(), "Admin tools for world history.");
               event.registrar().register(adminCommand.build().build(), "Admin tools for Echoes.");
             });
   }
