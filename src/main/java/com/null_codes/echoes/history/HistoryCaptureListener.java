@@ -191,6 +191,9 @@ public final class HistoryCaptureListener implements Listener {
   @EventHandler(priority = EventPriority.MONITOR)
   public void onAdvancement(PlayerAdvancementDoneEvent event) {
     String key = event.getAdvancement().getKey().asString();
+    if (isRecipeAdvancementKey(key)) {
+      return;
+    }
     publish(
         HistoryEventType.PLAYER_ADVANCEMENT,
         event.getPlayer().getLocation(),
@@ -200,6 +203,12 @@ public final class HistoryCaptureListener implements Listener {
         event.getPlayer().getName() + " completed " + key,
         30.0D,
         Map.of());
+  }
+
+  static boolean isRecipeAdvancementKey(String key) {
+    int namespaceSeparator = key.indexOf(':');
+    String path = namespaceSeparator < 0 ? key : key.substring(namespaceSeparator + 1);
+    return path.startsWith("recipes/");
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
