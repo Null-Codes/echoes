@@ -21,11 +21,29 @@ permissions:
   echoes.toggle:
     description: "Allows toggling personal echo discovery effects."
     default: true
+  echoes.exempt.creation:
+    description: "Prevents automatic Echo creation for the player."
+    default: false
   echoes.admin:
-    description: "Allows viewing history storage statistics and debug state."
+    description: "Allows all Echoes administration."
     default: "op"
     children:
-      echoes.admin.history: {}
+      echoes.admin.list: true
+      echoes.admin.inspect: true
+      echoes.admin.teleport: true
+      echoes.admin.delete: true
+      echoes.admin.reload: true
+      echoes.admin.investigate: true
+      echoes.admin.investigate.replay: true
+      echoes.admin.investigate.teleport: true
+      echoes.admin.investigate.speed: true
+      echoes.admin.investigate.sensitive: true
+      echoes.admin.landmark: true
+      echoes.admin.landmark.create: true
+      echoes.admin.landmark.edit: true
+      echoes.admin.landmark.manage: true
+      echoes.admin.landmark.hidden: true
+      echoes.admin.history: true
   echoes.admin.history.cleanup:
     description: "Allows permanently cleaning up old history events."
     default: "op"
@@ -35,6 +53,8 @@ permissions:
   echoes.admin.history:
     description: "Allows viewing history storage statistics and debug state."
     default: "op"
+    children:
+      echoes.admin.history.cleanup: true
   echoes.admin.inspect:
     description: "Allows inspecting stored echoes."
     default: "op"
