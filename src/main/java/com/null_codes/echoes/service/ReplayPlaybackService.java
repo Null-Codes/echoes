@@ -416,8 +416,11 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
                   entity.setAI(false);
                   entity.setCollidable(false);
                   entity.setCanPickupItems(false);
-                  entity.setGlowing(config.ghostGlowing());
-                  entity.setInvisible(config.ghostTransparency());
+                  entity.setGlowing(config.ghostGlowing() || config.ghostTransparency());
+                  // Minecraft entities do not support partial alpha. Invisibility made an
+                  // unarmored mannequin disappear entirely, so transparency uses a ghostly
+                  // outline while keeping the player model visible.
+                  entity.setInvisible(false);
                   entity.setCustomName(null);
                   entity.setCustomNameVisible(false);
                   entity.setDescription(net.kyori.adventure.text.Component.empty());
