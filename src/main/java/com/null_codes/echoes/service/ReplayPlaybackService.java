@@ -7,6 +7,7 @@ import com.null_codes.echoes.model.ReplayFrame;
 import com.null_codes.echoes.replay.ReplayCancellationReason;
 import com.null_codes.echoes.replay.ReplayEquipmentSnapshot;
 import com.null_codes.echoes.replay.ReplayInterpolator;
+import com.null_codes.echoes.replay.ReplayItemDrop;
 import com.null_codes.echoes.replay.ReplayPlaybackSettings;
 import com.null_codes.echoes.replay.ReplayPlaybackState;
 import com.null_codes.echoes.replay.ReplayStartResult;
@@ -14,8 +15,8 @@ import com.null_codes.echoes.replay.event.ReplayCancelEvent;
 import com.null_codes.echoes.replay.event.ReplayFinishEvent;
 import com.null_codes.echoes.replay.event.ReplayFrameEvent;
 import com.null_codes.echoes.replay.event.ReplayStartEvent;
+import com.null_codes.echoes.util.MannequinProfileUtil;
 import com.null_codes.echoes.util.MessageUtil;
-import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -29,6 +30,7 @@ import org.bukkit.Particle;
 import org.bukkit.SoundCategory;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
@@ -333,6 +335,7 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
       applyEquipment(mannequin, equipment);
       session.lastEquipment(equipment);
     }
+    renderDroppedItems(session, viewer, frameIndex);
     if (config.particlesEnabled() && session.tickCount() % particleCadence() == 0) {
       viewer.spawnParticle(
           parseParticle(config.replayParticle()),
@@ -353,6 +356,34 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
     }
     Bukkit.getPluginManager()
         .callEvent(new ReplayFrameEvent(session.sessionId(), viewer, session.echoId(), frameIndex));
+  }
+
+  private void renderDroppedItems(ReplaySession session, Player viewer, int frameIndex) {
+    int lastFrame = Math.min(frameIndex, session.frames().size() - 1);
+    for (int index = session.lastItemDropFrame() + 1; index <= lastFrame; index++) {
+      ReplayFrame sourceFrame = session.frames().get(index);
+      Location dropLocation = sourceFrame.toLocation();
+      if (dropLocation == null || dropLocation.getWorld() == null) {
+        continue;
+      }
+      for (ReplayItemDrop drop : sourceFrame.droppedItems()) {
+        Item item =
+            dropLocation
+                .getWorld()
+                .dropItem(dropLocation.clone().add(0.0D, 1.2D, 0.0D), drop.item());
+        item.setPersistent(false);
+        item.setVisibleByDefault(false);
+        item.setInvulnerable(true);
+        item.setCanPlayerPickup(false);
+        item.setCanMobPickup(false);
+        item.setPickupDelay(Integer.MAX_VALUE);
+        item.setWillAge(false);
+        item.setVelocity(drop.velocity());
+        session.entities().add(item);
+        viewer.showEntity(plugin, item);
+      }
+    }
+    session.lastItemDropFrame(lastFrame);
   }
 
   private void finishSession(UUID sessionId) {
@@ -424,11 +455,7 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
                   entity.setCustomName(null);
                   entity.setCustomNameVisible(false);
                   entity.setDescription(net.kyori.adventure.text.Component.empty());
-                  entity.setProfile(
-                      ResolvableProfile.resolvableProfile()
-                          .uuid(echo.victimUuid())
-                          .name(profileName(echo.victimName()))
-                          .build());
+                  MannequinProfileUtil.apply(plugin, entity, echo.victimUuid(), echo.victimName());
                 });
     applyEquipment(mannequin, ReplayEquipmentSnapshot.from(frame));
     return mannequin;
@@ -477,13 +504,6 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
         player.hideEntity(plugin, entity);
       }
     }
-  }
-
-  private String profileName(String name) {
-    if (name == null || name.isBlank()) {
-      return "Echo";
-    }
-    return name.length() <= 16 ? name : name.substring(0, 16);
   }
 
   private void sendStartFailure(Player viewer, ReplayStartResult result) {
@@ -556,6 +576,7 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
     private int tickCount;
     private ReplayEquipmentSnapshot lastEquipment;
     private ReplayCancellationReason cancellationReason;
+    private int lastItemDropFrame = -1;
 
     private ReplaySession(
         UUID sessionId,
@@ -639,6 +660,14 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
 
     private void lastEquipment(ReplayEquipmentSnapshot lastEquipment) {
       this.lastEquipment = lastEquipment;
+    }
+
+    private int lastItemDropFrame() {
+      return lastItemDropFrame;
+    }
+
+    private void lastItemDropFrame(int lastItemDropFrame) {
+      this.lastItemDropFrame = lastItemDropFrame;
     }
 
     private void state(ReplayPlaybackState state) {

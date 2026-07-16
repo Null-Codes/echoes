@@ -1,6 +1,6 @@
 package com.null_codes.echoes.history;
 
-import io.papermc.paper.datacomponent.item.ResolvableProfile;
+import com.null_codes.echoes.util.MannequinProfileUtil;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -136,11 +136,7 @@ public final class HistoryAmbientService {
                   entity.setCanPickupItems(false);
                   entity.setGlowing(true);
                   entity.setDescription(net.kyori.adventure.text.Component.empty());
-                  entity.setProfile(
-                      ResolvableProfile.resolvableProfile()
-                          .uuid(event.actorId())
-                          .name(profileName(event.actorName()))
-                          .build());
+                  MannequinProfileUtil.apply(plugin, entity, event.actorId(), event.actorName());
                 });
     TextDisplay label =
         player
@@ -186,13 +182,6 @@ public final class HistoryAmbientService {
               }
             },
             lifetime);
-  }
-
-  private String profileName(String name) {
-    if (name == null || name.isBlank()) {
-      return "Echo";
-    }
-    return name.length() <= 16 ? name : name.substring(0, 16);
   }
 
   private record ViewerMemory(UUID viewerId, UUID eventId) {}
