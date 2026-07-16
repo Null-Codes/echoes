@@ -1,6 +1,6 @@
 ---
 name: "Echoes"
-version: "${version}"
+version: "@version@"
 main: "com.null_codes.echoes.EchoesPlugin"
 api-version: "1.21"
 author: "Null_Codes"
@@ -69,15 +69,13 @@ permissions:
     description: "Allows toggling personal ambient memory presentation."
     default: true
   echoes.memories.participants:
-    description: "Allows seeing participant names in ambient memories when public\
-      \ names are hidden."
+    description: "Allows seeing participant names in ambient memories when public names are hidden."
     default: "op"
   echoes.landmark.view:
     description: "Allows viewing public landmarks."
     default: true
   echoes.landmark.participants:
-    description: "Allows seeing participant names in landmark history when public\
-      \ names are hidden."
+    description: "Allows seeing participant names in landmark history when public names are hidden."
     default: "op"
   echoes.admin.landmark:
     description: "Allows listing and inspecting landmarks."

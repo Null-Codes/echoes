@@ -1,3 +1,5 @@
+import org.apache.tools.ant.filters.ReplaceTokens
+
 plugins {
     `java-library`
     id("io.papermc.paperweight.userdev") version "2.0.0-beta.21"
@@ -28,7 +30,10 @@ java {
 }
 
 tasks.processResources {
-    expand("version" to project.version)
+    inputs.property("version", project.version)
+    filesMatching("plugin.yml") {
+        filter<ReplaceTokens>("tokens" to mapOf("version" to project.version.toString()))
+    }
 }
 
 tasks.test {
@@ -46,7 +51,7 @@ spotless {
         formatAnnotations()
     }
     yaml {
-        target("src/main/resources/*.yml")
+        target("src/main/resources/config.yml")
         jackson()
     }
 }
