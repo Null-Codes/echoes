@@ -1,7 +1,7 @@
 .gradle/
 .gradle-home/
+.idea/
 build/
-out/
 *.db
 *.db-shm
 *.db-wal
