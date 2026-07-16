@@ -179,7 +179,7 @@ public final class EchoesConfig {
     replayMaxDistance = boundedDouble(config, "replay.max-distance-blocks", 0.0D, 0.0D, 1024.0D);
 
     ghostGlowing = config.getBoolean("ghost.glowing", false);
-    ghostTransparency = config.getBoolean("ghost.transparency", false);
+    ghostTransparency = config.getBoolean("ghost.transparency", true);
     ghostShowName = config.getBoolean("ghost.show-name", false);
 
     particlesEnabled = config.getBoolean("particles.enabled", true);

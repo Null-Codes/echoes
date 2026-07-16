@@ -3,6 +3,7 @@ package com.null_codes.echoes.history;
 import java.util.EnumSet;
 import java.util.Locale;
 import java.util.Set;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 
 public record HistorySettings(
@@ -28,14 +29,13 @@ public record HistorySettings(
   }
 
   public static HistorySettings from(FileConfiguration config) {
-    EnumSet<HistoryEventType> types = EnumSet.allOf(HistoryEventType.class);
-    if (config.isList("history.enabled-types")) {
-      types.clear();
-      for (String value : config.getStringList("history.enabled-types")) {
-        try {
-          types.add(HistoryEventType.valueOf(value.trim().toUpperCase(Locale.ROOT)));
-        } catch (IllegalArgumentException ignored) {
-          // Unknown module names are ignored so a config can move safely between versions.
+    EnumSet<HistoryEventType> types = EnumSet.noneOf(HistoryEventType.class);
+    ConfigurationSection enabledTypes = config.getConfigurationSection("history.enabled-types");
+    if (enabledTypes != null) {
+      for (HistoryEventType type : HistoryEventType.values()) {
+        String key = type.name().toLowerCase(Locale.ROOT);
+        if (enabledTypes.getBoolean(key, false)) {
+          types.add(type);
         }
       }
     }

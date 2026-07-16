@@ -10,21 +10,24 @@ database:
 history:
   enabled: true
   enabled-types:
-    - block_place
-    - block_break
-    - block_ignite
-    - block_burn
-    - explosion
-    - container_open
-    - player_death
-    - player_kill
-    - player_advancement
-    - player_discovery
-    - combat_damage
-    - battle
-    - boss_kill
-    - raid
-    - custom
+    block_place: true
+    block_break: true
+    block_ignite: true
+    block_burn: true
+    explosion: true
+    container_open: true
+    player_interact: false
+    player_join: false
+    player_quit: false
+    player_death: true
+    player_kill: true
+    player_advancement: true
+    player_discovery: true
+    combat_damage: true
+    battle: true
+    boss_kill: true
+    raid: true
+    custom: true
   storage:
     batch-size: 100
     maximum-queue-size: 10000
@@ -158,8 +161,7 @@ investigation:
 
 ghost:
   glowing: false
-  # Hides the mannequin body while preserving equipment when enabled.
-  transparency: false
+  transparency: true
   show-name: false
 
 particles:
@@ -179,7 +181,6 @@ limits:
 
 messages:
   prefix: "&8[&bEchoes&8]&r "
-  no-permission: "&cYou do not have permission to do that."
   discovery: "&7You feel the world remember something nearby..."
   toggle-on: "&7Echo discovery is now &aenabled&7."
   toggle-off: "&7Echo discovery is now &cdisabled&7."
