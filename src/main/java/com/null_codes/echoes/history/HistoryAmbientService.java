@@ -136,7 +136,9 @@ public final class HistoryAmbientService {
                   entity.setCanPickupItems(false);
                   entity.setGlowing(true);
                   entity.setDescription(net.kyori.adventure.text.Component.empty());
-                  MannequinProfileUtil.apply(plugin, entity, event.actorId(), event.actorName());
+                  entity.setSkinParts(com.destroystokyo.paper.SkinParts.allParts());
+                  MannequinProfileUtil.apply(
+                      plugin, entity, event.actorId(), event.actorName(), player);
                 });
     TextDisplay label =
         player

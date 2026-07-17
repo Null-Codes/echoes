@@ -100,7 +100,7 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
     try {
       ReplayPlaybackSettings settings =
           new ReplayPlaybackSettings(config.replayTicksPerFrame(), speed);
-      Mannequin mannequin = spawnMannequin(start, firstFrame, echo);
+      Mannequin mannequin = spawnMannequin(start, firstFrame, echo, viewer);
       TextDisplay label = spawnLabel(start, echo);
       List<Entity> entities = new ArrayList<>();
       entities.add(mannequin);
@@ -430,7 +430,7 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
     session.cancellationReason(reason);
   }
 
-  private Mannequin spawnMannequin(Location location, ReplayFrame frame, Echo echo) {
+  private Mannequin spawnMannequin(Location location, ReplayFrame frame, Echo echo, Player viewer) {
     Mannequin mannequin =
         location
             .getWorld()
@@ -455,7 +455,9 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
                   entity.setCustomName(null);
                   entity.setCustomNameVisible(false);
                   entity.setDescription(net.kyori.adventure.text.Component.empty());
-                  MannequinProfileUtil.apply(plugin, entity, echo.victimUuid(), echo.victimName());
+                  entity.setSkinParts(com.destroystokyo.paper.SkinParts.allParts());
+                  MannequinProfileUtil.apply(
+                      plugin, entity, echo.victimUuid(), echo.victimName(), viewer);
                 });
     applyEquipment(mannequin, ReplayEquipmentSnapshot.from(frame));
     return mannequin;
