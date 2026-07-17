@@ -109,9 +109,7 @@ replay:
   max-global-sessions: 20
   one-session-per-player: true
   replace-existing-session: true
-  ticks-per-frame: 1
   playback:
-    ticks-per-frame: 1
     speed: 1.0
   auto-stop-on-disconnect: true
   auto-stop-on-world-change: true

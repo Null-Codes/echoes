@@ -158,17 +158,8 @@ public final class EchoesConfig {
     replayMaxGlobalSessions = positiveInt(config, "replay.max-global-sessions", 20, 1, 1000);
     replayOneSessionPerPlayer = config.getBoolean("replay.one-session-per-player", true);
     replayReplaceExistingSession = config.getBoolean("replay.replace-existing-session", true);
-    replayTicksPerFrame =
-        positiveInt(
-            config,
-            firstPath(
-                config,
-                "replay.playback.ticks-per-frame",
-                "replay.ticks-per-frame",
-                "replay.playback-interval-ticks"),
-            1,
-            1,
-            20 * 60);
+    replayTicksPerFrame = recordingIntervalTicks;
+
     replaySpeed =
         boundedDouble(
             config, firstPath(config, "replay.playback.speed", "replay.speed"), 1.0D, 0.1D, 8.0D);
