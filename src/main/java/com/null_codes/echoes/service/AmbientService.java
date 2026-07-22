@@ -20,6 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.bukkit.Bukkit;
@@ -169,7 +170,7 @@ public final class AmbientService {
               }
               return new AmbientMemoryCandidate(echo, cluster.echoes(), significance);
             })
-        .filter(candidate -> candidate != null)
+        .filter(Objects::nonNull)
         .max(Comparator.comparingDouble(candidate -> candidate.significance().score()))
         .orElse(null);
   }

@@ -452,7 +452,7 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
                   // unarmored mannequin disappear entirely, so transparency uses a ghostly
                   // outline while keeping the player model visible.
                   entity.setInvisible(false);
-                  entity.setCustomName(null);
+                  entity.customName(null);
                   entity.setCustomNameVisible(false);
                   entity.setDescription(net.kyori.adventure.text.Component.empty());
                   entity.setSkinParts(com.destroystokyo.paper.SkinParts.allParts());
@@ -486,9 +486,6 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
 
   private void applyEquipment(Mannequin mannequin, ReplayEquipmentSnapshot snapshot) {
     EntityEquipment equipment = mannequin.getEquipment();
-    if (equipment == null) {
-      return;
-    }
     equipment.setItemInMainHand(snapshot.mainHand());
     equipment.setItemInOffHand(snapshot.offHand());
     equipment.setArmorContents(snapshot.armorContents());
@@ -611,7 +608,7 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
     }
 
     private Mannequin mannequin() {
-      return entities.get(0) instanceof Mannequin mannequin ? mannequin : null;
+      return entities.getFirst() instanceof Mannequin mannequin ? mannequin : null;
     }
 
     private TextDisplay label() {

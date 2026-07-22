@@ -11,6 +11,7 @@ import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.jetbrains.annotations.NotNull;
 
 public record ReplayFrame(
     UUID worldId,
@@ -148,7 +149,7 @@ public record ReplayFrame(
   }
 
   @Override
-  public String toString() {
+  public @NotNull String toString() {
     return "ReplayFrame{"
         + "worldName='"
         + worldName

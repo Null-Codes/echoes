@@ -13,6 +13,7 @@ import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
+@SuppressWarnings("UnstableApiUsage")
 public final class MannequinProfileUtil {
   private static final ConcurrentMap<UUID, CompletableFuture<ResolvableProfile>> RESOLUTIONS =
       new ConcurrentHashMap<>();
@@ -69,7 +70,6 @@ public final class MannequinProfileUtil {
             });
   }
 
-  @SuppressWarnings("deprecation")
   private static CompletableFuture<ResolvableProfile> resolveProfile(
       PlayerProfile idProfile, String playerName) {
     PlayerProfile nameProfile = Bukkit.createProfile(playerName);

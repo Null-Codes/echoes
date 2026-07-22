@@ -192,14 +192,11 @@ public final class DatabaseService {
           try (PreparedStatement statement = connection.prepareStatement(sql.sql())) {
             int parameter = 1;
             for (Object value : sql.parameters()) {
-              if (value instanceof String string) {
-                statement.setString(parameter++, string);
-              } else if (value instanceof Long number) {
-                statement.setLong(parameter++, number);
-              } else if (value instanceof Double number) {
-                statement.setDouble(parameter++, number);
-              } else {
-                statement.setObject(parameter++, value);
+              switch (value) {
+                case String string -> statement.setString(parameter++, string);
+                case Long number -> statement.setLong(parameter++, number);
+                case Double number -> statement.setDouble(parameter++, number);
+                case null, default -> statement.setObject(parameter++, value);
               }
             }
             try (ResultSet resultSet = statement.executeQuery()) {
