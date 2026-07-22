@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.null_codes.echoes.model.ReplayFrame;
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
@@ -47,7 +49,74 @@ class ReplayFrameCodecTest {
   }
 
   @Test
-  void corruptDataFailsClearly() {
+  void rejectsCorruptAndPreReleaseHeaders() throws Exception {
     assertThrows(IOException.class, () -> ReplayFrameCodec.deserialize(new byte[] {1, 2, 3}));
+    assertThrows(IOException.class, () -> ReplayFrameCodec.deserialize(header(2, 0)));
+  }
+
+  @Test
+  void rejectsExcessiveFrameCountBeforeAllocation() throws Exception {
+    assertThrows(IOException.class, () -> ReplayFrameCodec.deserialize(header(1, 12_001)));
+  }
+
+  @Test
+  void rejectsTrailingData() throws Exception {
+    byte[] valid = ReplayFrameCodec.serialize(List.of());
+    byte[] trailing = java.util.Arrays.copyOf(valid, valid.length + 1);
+    assertThrows(IOException.class, () -> ReplayFrameCodec.deserialize(trailing));
+  }
+
+  @Test
+  void rejectsOversizedItemAndDropPayloads() throws Exception {
+    assertThrows(
+        IOException.class, () -> ReplayFrameCodec.deserialize(frameWithItemLength(1_048_577)));
+    assertThrows(IOException.class, () -> ReplayFrameCodec.deserialize(frameWithDropCount(129)));
+  }
+
+  private static byte[] header(int version, int frameCount) throws IOException {
+    try (ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bytes)) {
+      out.writeInt(version);
+      out.writeInt(frameCount);
+      return bytes.toByteArray();
+    }
+  }
+
+  private static byte[] frameWithItemLength(int itemLength) throws IOException {
+    try (ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bytes)) {
+      writeFramePrefix(out);
+      out.writeBoolean(true);
+      out.writeInt(itemLength);
+      return bytes.toByteArray();
+    }
+  }
+
+  private static byte[] frameWithDropCount(int dropCount) throws IOException {
+    try (ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bytes)) {
+      writeFramePrefix(out);
+      for (int index = 0; index < 6; index++) {
+        out.writeBoolean(false);
+      }
+      out.writeInt(dropCount);
+      return bytes.toByteArray();
+    }
+  }
+
+  private static void writeFramePrefix(DataOutputStream out) throws IOException {
+    out.writeInt(1);
+    out.writeInt(1);
+    out.writeLong(0L);
+    out.writeLong(0L);
+    out.writeUTF("world");
+    out.writeDouble(0D);
+    out.writeDouble(0D);
+    out.writeDouble(0D);
+    out.writeFloat(0F);
+    out.writeFloat(0F);
+    out.writeBoolean(false);
+    out.writeBoolean(false);
+    out.writeDouble(20D);
   }
 }
