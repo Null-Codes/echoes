@@ -358,14 +358,12 @@ public final class EchoesConfig {
   }
 
   public boolean isEchoTypeEnabled(EchoType type) {
-    if (!deathEnabled && type != EchoType.ADMIN) {
-      return false;
-    }
     return switch (type) {
-      case PVP_DEATH -> createForPvp;
-      case PVE_DEATH -> createForPve;
-      case ENVIRONMENTAL_DEATH -> createForEnvironmental;
-      default -> true;
+      case PVP_DEATH -> deathEnabled && createForPvp;
+      case PVE_DEATH -> deathEnabled && createForPve;
+      case ENVIRONMENTAL_DEATH -> deathEnabled && createForEnvironmental;
+      case DEATH -> deathEnabled;
+      case MILESTONE, ADMIN -> true;
     };
   }
 

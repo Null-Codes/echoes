@@ -23,8 +23,10 @@ class PluginManifestTest {
 
     ConfigurationSection permissions = manifest.getConfigurationSection("permissions");
     assertNotNull(permissions);
-    assertTrue(permissions.contains("echoes.admin.history"));
+    assertTrue(permissions.contains("echoes.admin"));
     assertTrue(permissions.contains("echoes.exempt.creation"));
+    assertTrue(manifest.contains("website"));
+    assertTrue(manifest.getString("api-version", "").startsWith("26.1"));
 
     for (String permission : permissions.getKeys(false)) {
       ConfigurationSection children = permissions.getConfigurationSection(permission + ".children");

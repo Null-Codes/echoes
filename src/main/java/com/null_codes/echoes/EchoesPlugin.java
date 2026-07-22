@@ -1,5 +1,6 @@
 package com.null_codes.echoes;
 
+import com.null_codes.echoes.api.EchoesEchoApi;
 import com.null_codes.echoes.api.EchoesHistoryApi;
 import com.null_codes.echoes.api.EchoesLandmarkApi;
 import com.null_codes.echoes.api.EchoesReplayApi;
@@ -18,6 +19,7 @@ import com.null_codes.echoes.investigation.InvestigationService;
 import com.null_codes.echoes.landmark.HistoryLandmarkPromoter;
 import com.null_codes.echoes.landmark.LandmarkService;
 import com.null_codes.echoes.listener.DeathEchoListener;
+import com.null_codes.echoes.listener.MilestoneEchoListener;
 import com.null_codes.echoes.service.AmbientService;
 import com.null_codes.echoes.service.DiscoveryService;
 import com.null_codes.echoes.service.EchoService;
@@ -84,12 +86,18 @@ public final class EchoesPlugin extends JavaPlugin {
             new DeathEchoListener(echoService, replayRecorderService, echoesConfig, getLogger()),
             this);
     getServer().getPluginManager().registerEvents(replayPlaybackService, this);
+    getServer()
+        .getPluginManager()
+        .registerEvents(new MilestoneEchoListener(this, echoService, replayRecorderService), this);
     getServer().getPluginManager().registerEvents(investigationService, this);
     getServer().getPluginManager().registerEvents(new HistoryCaptureListener(historyService), this);
     getServer().getPluginManager().registerEvents(combatHistoryListener, this);
     getServer()
         .getServicesManager()
         .register(EchoesHistoryApi.class, historyService, this, ServicePriority.Normal);
+    getServer()
+        .getServicesManager()
+        .register(EchoesEchoApi.class, echoService, this, ServicePriority.Normal);
     getServer()
         .getServicesManager()
         .register(EchoesReplayApi.class, replayPlaybackService, this, ServicePriority.Normal);
@@ -164,6 +172,10 @@ public final class EchoesPlugin extends JavaPlugin {
     historyLandmarkPromoter.start();
   }
 
+  public EchoesEchoApi echoApi() {
+    return echoService;
+  }
+
   public EchoesHistoryApi historyApi() {
     return historyService;
   }
@@ -176,7 +188,13 @@ public final class EchoesPlugin extends JavaPlugin {
     HistoryAdminCommand historyAdminCommand =
         new HistoryAdminCommand(this, echoesConfig, historyService);
     AdminCommand adminCommand =
-        new AdminCommand(this, echoesConfig, echoService, investigationService, landmarkService);
+        new AdminCommand(
+            this,
+            echoesConfig,
+            echoService,
+            investigationService,
+            landmarkService,
+            historyAdminCommand);
     getLifecycleManager()
         .registerEventHandler(
             LifecycleEvents.COMMANDS,
@@ -188,9 +206,6 @@ public final class EchoesPlugin extends JavaPlugin {
                   .registrar()
                   .register(
                       historyCommand.build().build(), "Search the world's persistent history.");
-              event
-                  .registrar()
-                  .register(historyAdminCommand.build().build(), "Admin tools for world history.");
               event.registrar().register(adminCommand.build().build(), "Admin tools for Echoes.");
             });
   }

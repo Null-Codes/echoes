@@ -43,6 +43,7 @@ public final class AmbientSignificanceScorer {
       case PVE_DEATH -> 52.0D;
       case ENVIRONMENTAL_DEATH -> 38.0D;
       case ADMIN -> 60.0D;
+      case MILESTONE -> 68.0D;
       case DEATH -> 42.0D;
     };
   }

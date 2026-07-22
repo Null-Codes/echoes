@@ -2,9 +2,10 @@
 name: "Echoes"
 version: "@version@"
 main: "com.null_codes.echoes.EchoesPlugin"
-api-version: "1.21"
+api-version: "26.1"
 author: "Null_Codes"
 description: "Atmospheric world memory echoes"
+website: "https://github.com/Null-Codes/echoes"
 permissions:
   echoes.use:
     description: "Allows basic Echoes commands."
@@ -27,61 +28,6 @@ permissions:
   echoes.admin:
     description: "Allows all Echoes administration."
     default: "op"
-    children:
-      echoes.admin.list: true
-      echoes.admin.inspect: true
-      echoes.admin.teleport: true
-      echoes.admin.delete: true
-      echoes.admin.reload: true
-      echoes.admin.investigate: true
-      echoes.admin.investigate.replay: true
-      echoes.admin.investigate.teleport: true
-      echoes.admin.investigate.speed: true
-      echoes.admin.investigate.sensitive: true
-      echoes.admin.landmark: true
-      echoes.admin.landmark.create: true
-      echoes.admin.landmark.edit: true
-      echoes.admin.landmark.manage: true
-      echoes.admin.landmark.hidden: true
-      echoes.admin.history: true
-  echoes.admin.history.cleanup:
-    description: "Allows permanently cleaning up old history events."
-    default: "op"
-  echoes.admin.list:
-    description: "Allows listing stored echoes."
-    default: "op"
-  echoes.admin.history:
-    description: "Allows viewing history storage statistics and debug state."
-    default: "op"
-    children:
-      echoes.admin.history.cleanup: true
-  echoes.admin.inspect:
-    description: "Allows inspecting stored echoes."
-    default: "op"
-  echoes.admin.teleport:
-    description: "Allows teleporting to stored echoes."
-    default: "op"
-  echoes.admin.delete:
-    description: "Allows deleting stored echoes."
-    default: "op"
-  echoes.admin.reload:
-    description: "Allows reloading Echoes configuration."
-    default: "op"
-  echoes.admin.investigate:
-    description: "Allows using investigation search and session commands."
-    default: "op"
-  echoes.admin.investigate.replay:
-    description: "Allows replaying investigation results."
-    default: "op"
-  echoes.admin.investigate.teleport:
-    description: "Allows teleporting to selected investigation echoes."
-    default: "op"
-  echoes.admin.investigate.speed:
-    description: "Allows changing investigation replay speed."
-    default: "op"
-  echoes.admin.investigate.sensitive:
-    description: "Allows viewing UUIDs and Echo metadata in investigation details."
-    default: "op"
   echoes.memories.receive:
     description: "Allows receiving ambient memories while exploring."
     default: true
@@ -96,19 +42,4 @@ permissions:
     default: true
   echoes.landmark.participants:
     description: "Allows seeing participant names in landmark history when public names are hidden."
-    default: "op"
-  echoes.admin.landmark:
-    description: "Allows listing and inspecting landmarks."
-    default: "op"
-  echoes.admin.landmark.create:
-    description: "Allows creating landmark candidates and active landmarks."
-    default: "op"
-  echoes.admin.landmark.edit:
-    description: "Allows editing landmark metadata."
-    default: "op"
-  echoes.admin.landmark.manage:
-    description: "Allows accepting, rejecting, hiding, and archiving landmarks."
-    default: "op"
-  echoes.admin.landmark.hidden:
-    description: "Allows viewing hidden and archived landmarks."
     default: "op"

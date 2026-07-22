@@ -53,6 +53,12 @@ echoes:
     create-for-environmental: true
     pvp-attribution-seconds: 10
     minimum-replay-frames: 3
+  milestones:
+    advancements: false
+    boss-victories: true
+    portal-transits: false
+    player-departures: false
+    raid-victories: true
   cooldowns:
     per-player-seconds: 60
   limits:

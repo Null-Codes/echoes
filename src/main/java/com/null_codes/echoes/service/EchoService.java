@@ -1,5 +1,6 @@
 package com.null_codes.echoes.service;
 
+import com.null_codes.echoes.api.EchoesEchoApi;
 import com.null_codes.echoes.config.EchoesConfig;
 import com.null_codes.echoes.db.DatabaseService;
 import com.null_codes.echoes.lifecycle.EchoCreationRequest;
@@ -34,7 +35,7 @@ import org.bukkit.Location;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
-public final class EchoService {
+public final class EchoService implements EchoesEchoApi {
   private static final long HOUR_MILLIS = Duration.ofHours(1L).toMillis();
 
   private final JavaPlugin plugin;
@@ -113,6 +114,7 @@ public final class EchoService {
     databaseService.purgeExpired();
   }
 
+  @Override
   public CompletionStage<EchoCreationResult> create(EchoCreationRequest request) {
     pendingCreations.incrementAndGet();
     try {
@@ -267,12 +269,14 @@ public final class EchoService {
     return delete(echo.id(), reason);
   }
 
+  @Override
   public List<Echo> allEchoes() {
     return echoes.values().stream()
         .sorted(Comparator.comparingLong(Echo::createdAtMillis).reversed())
         .toList();
   }
 
+  @Override
   public Optional<Echo> find(String idOrPrefix) {
     String token = idOrPrefix.toLowerCase(Locale.ROOT);
     try {
@@ -538,8 +542,7 @@ public final class EchoService {
     if (config.perPlayerCooldownSeconds() > 0) {
       cooldownStartedNanos.put(request.subjectUuid(), System.nanoTime());
     }
-    if (config.maxCreatedPerPlayerPerHour() > 0
-        && request.source() == EchoCreationSource.DEATH_EVENT) {
+    if (config.maxCreatedPerPlayerPerHour() > 0) {
       ArrayDeque<Long> bucket =
           hourlyCreationBuckets.computeIfAbsent(
               request.subjectUuid(), ignored -> new ArrayDeque<>());

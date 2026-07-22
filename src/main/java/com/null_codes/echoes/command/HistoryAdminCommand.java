@@ -35,15 +35,14 @@ public final class HistoryAdminCommand {
   }
 
   public LiteralArgumentBuilder<CommandSourceStack> build() {
-    return Commands.literal("historyadmin")
-        .requires(source -> source.getSender().hasPermission("echoes.admin.history"))
+    return Commands.literal("history")
+        .requires(source -> source.getSender().hasPermission("echoes.admin"))
         .executes(this::stats)
         .then(Commands.literal("stats").executes(this::stats))
         .then(Commands.literal("debug").executes(this::debug))
         .then(
             Commands.literal("cleanup")
-                .requires(
-                    source -> source.getSender().hasPermission("echoes.admin.history.cleanup"))
+                .requires(source -> source.getSender().hasPermission("echoes.admin"))
                 .then(
                     Commands.argument("older-than-days", IntegerArgumentType.integer(1, 36500))
                         .then(Commands.literal("confirm").executes(this::cleanup))));

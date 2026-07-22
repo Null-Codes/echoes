@@ -1,6 +1,13 @@
 package com.null_codes.echoes.lifecycle;
 
 public enum EchoCreationSource {
-    DEATH_EVENT,
-    ADMIN_COMMAND
+  DEATH_EVENT,
+  ADMIN_COMMAND,
+  ADVANCEMENT_EVENT,
+  BOSS_VICTORY,
+  PORTAL_TRANSIT,
+  PLAYER_DEPARTURE,
+  RAID_VICTORY,
+  LANDMARK_PROMOTION,
+  EXTERNAL_API
 }

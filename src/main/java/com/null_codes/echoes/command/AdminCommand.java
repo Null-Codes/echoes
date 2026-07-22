@@ -50,18 +50,21 @@ public final class AdminCommand {
   private final EchoService echoService;
   private final InvestigationService investigationService;
   private final LandmarkService landmarkService;
+  private final HistoryAdminCommand historyAdminCommand;
 
   public AdminCommand(
       EchoesPlugin plugin,
       EchoesConfig config,
       EchoService echoService,
       InvestigationService investigationService,
-      LandmarkService landmarkService) {
+      LandmarkService landmarkService,
+      HistoryAdminCommand historyAdminCommand) {
     this.plugin = plugin;
     this.config = config;
     this.echoService = echoService;
     this.investigationService = investigationService;
     this.landmarkService = landmarkService;
+    this.historyAdminCommand = historyAdminCommand;
   }
 
   public LiteralArgumentBuilder<CommandSourceStack> build() {
@@ -74,31 +77,32 @@ public final class AdminCommand {
             })
         .then(
             Commands.literal("list")
-                .requires(source -> hasAdminPermission(source, "echoes.admin.list"))
+                .requires(source -> hasAdminPermission(source, "echoes.admin"))
                 .executes(context -> list(context.getSource().getSender())))
         .then(
             Commands.literal("inspect")
-                .requires(source -> hasAdminPermission(source, "echoes.admin.inspect"))
+                .requires(source -> hasAdminPermission(source, "echoes.admin"))
                 .then(echoIdArgument().executes(this::inspect)))
         .then(
             Commands.literal("tp")
-                .requires(source -> hasAdminPermission(source, "echoes.admin.teleport"))
+                .requires(source -> hasAdminPermission(source, "echoes.admin"))
                 .then(echoIdArgument().executes(this::teleport)))
         .then(
             Commands.literal("delete")
-                .requires(source -> hasAdminPermission(source, "echoes.admin.delete"))
+                .requires(source -> hasAdminPermission(source, "echoes.admin"))
                 .then(echoIdArgument().executes(this::delete)))
         .then(
             Commands.literal("reload")
-                .requires(source -> hasAdminPermission(source, "echoes.admin.reload"))
+                .requires(source -> hasAdminPermission(source, "echoes.admin"))
                 .executes(context -> reload(context.getSource().getSender())))
         .then(investigationCommands())
-        .then(landmarkCommands());
+        .then(landmarkCommands())
+        .then(historyAdminCommand.build());
   }
 
   private LiteralArgumentBuilder<CommandSourceStack> landmarkCommands() {
     return Commands.literal("landmark")
-        .requires(source -> hasAdminPermission(source, "echoes.admin.landmark"))
+        .requires(source -> hasAdminPermission(source, "echoes.admin"))
         .then(Commands.literal("list").executes(this::landmarkList))
         .then(Commands.literal("candidates").executes(this::landmarkCandidates))
         .then(
@@ -109,7 +113,7 @@ public final class AdminCommand {
                         .executes(this::landmarkInfo)))
         .then(
             Commands.literal("create")
-                .requires(source -> hasAdminPermission(source, "echoes.admin.landmark.create"))
+                .requires(source -> hasAdminPermission(source, "echoes.admin"))
                 .then(
                     Commands.argument("radius", DoubleArgumentType.doubleArg(4.0D))
                         .then(
@@ -118,7 +122,7 @@ public final class AdminCommand {
                                     context -> createLandmark(context, LandmarkStatus.ACTIVE)))))
         .then(
             Commands.literal("candidate")
-                .requires(source -> hasAdminPermission(source, "echoes.admin.landmark.create"))
+                .requires(source -> hasAdminPermission(source, "echoes.admin"))
                 .then(
                     Commands.argument("radius", DoubleArgumentType.doubleArg(4.0D))
                         .then(
@@ -131,7 +135,7 @@ public final class AdminCommand {
         .then(statusCommand("archive", LandmarkStatus.ARCHIVED))
         .then(
             Commands.literal("rename")
-                .requires(source -> hasAdminPermission(source, "echoes.admin.landmark.edit"))
+                .requires(source -> hasAdminPermission(source, "echoes.admin"))
                 .then(
                     Commands.argument("id", StringArgumentType.word())
                         .suggests((context, builder) -> suggestAllLandmarks(builder))
@@ -143,7 +147,7 @@ public final class AdminCommand {
   private LiteralArgumentBuilder<CommandSourceStack> statusCommand(
       String literal, LandmarkStatus status) {
     return Commands.literal(literal)
-        .requires(source -> hasAdminPermission(source, "echoes.admin.landmark.manage"))
+        .requires(source -> hasAdminPermission(source, "echoes.admin"))
         .then(
             Commands.argument("id", StringArgumentType.word())
                 .suggests((context, builder) -> suggestAllLandmarks(builder))
@@ -152,7 +156,7 @@ public final class AdminCommand {
 
   private LiteralArgumentBuilder<CommandSourceStack> investigationCommands() {
     return Commands.literal("investigate")
-        .requires(source -> hasAdminPermission(source, "echoes.admin.investigate"))
+        .requires(source -> hasAdminPermission(source, "echoes.admin"))
         .executes(this::startInvestigation)
         .then(
             Commands.literal("search")
@@ -203,39 +207,39 @@ public final class AdminCommand {
         .then(Commands.literal("details").executes(this::details))
         .then(
             Commands.literal("replay")
-                .requires(source -> hasAdminPermission(source, "echoes.admin.investigate.replay"))
+                .requires(source -> hasAdminPermission(source, "echoes.admin"))
                 .executes(this::replaySelected)
                 .then(Commands.literal("context").executes(this::replayContext)))
         .then(
             Commands.literal("pause")
-                .requires(source -> hasAdminPermission(source, "echoes.admin.investigate.replay"))
+                .requires(source -> hasAdminPermission(source, "echoes.admin"))
                 .executes(this::pause))
         .then(
             Commands.literal("resume")
-                .requires(source -> hasAdminPermission(source, "echoes.admin.investigate.replay"))
+                .requires(source -> hasAdminPermission(source, "echoes.admin"))
                 .executes(this::resume))
         .then(
             Commands.literal("stop")
-                .requires(source -> hasAdminPermission(source, "echoes.admin.investigate.replay"))
+                .requires(source -> hasAdminPermission(source, "echoes.admin"))
                 .executes(this::stop))
         .then(
             Commands.literal("speed")
-                .requires(source -> hasAdminPermission(source, "echoes.admin.investigate.speed"))
+                .requires(source -> hasAdminPermission(source, "echoes.admin"))
                 .then(
                     Commands.argument("speed", DoubleArgumentType.doubleArg(0.1D, 8.0D))
                         .suggests((context, builder) -> suggestSpeeds(builder))
                         .executes(this::speed)))
         .then(
             Commands.literal("next")
-                .requires(source -> hasAdminPermission(source, "echoes.admin.investigate.replay"))
+                .requires(source -> hasAdminPermission(source, "echoes.admin"))
                 .executes(this::next))
         .then(
             Commands.literal("previous")
-                .requires(source -> hasAdminPermission(source, "echoes.admin.investigate.replay"))
+                .requires(source -> hasAdminPermission(source, "echoes.admin"))
                 .executes(this::previous))
         .then(
             Commands.literal("tp")
-                .requires(source -> hasAdminPermission(source, "echoes.admin.investigate.teleport"))
+                .requires(source -> hasAdminPermission(source, "echoes.admin"))
                 .executes(this::teleportSelected))
         .then(Commands.literal("exit").executes(this::exit));
   }
@@ -246,6 +250,7 @@ public final class AdminCommand {
     MessageUtil.send(sender, config, "&7/echoadmin tp <id>");
     MessageUtil.send(sender, config, "&7/echoadmin delete <id>");
     MessageUtil.send(sender, config, "&7/echoadmin reload");
+    MessageUtil.send(sender, config, "&7/echoadmin history [stats|debug|cleanup <days> confirm]");
     MessageUtil.send(
         sender, config, "&7/echoadmin investigate &8- &fStart an investigation session.");
   }
@@ -693,8 +698,7 @@ public final class AdminCommand {
     if (sensitive && !echo.metadata().isEmpty()) {
       MessageUtil.send(sender, config, "&7Metadata: &f" + echo.metadata());
     } else if (!echo.metadata().isEmpty()) {
-      MessageUtil.send(
-          sender, config, "&8Metadata hidden; requires echoes.admin.investigate.sensitive.");
+      MessageUtil.send(sender, config, "&8Metadata hidden; requires echoes.admin.");
     }
   }
 
@@ -773,8 +777,7 @@ public final class AdminCommand {
   }
 
   private boolean canSeeSensitive(CommandSender sender) {
-    return sender.hasPermission("echoes.admin")
-        || sender.hasPermission("echoes.admin.investigate.sensitive");
+    return sender.hasPermission("echoes.admin");
   }
 
   private Echo findOrMessage(CommandSender sender, String id) {
@@ -833,8 +836,7 @@ public final class AdminCommand {
 
   private int landmarkList(CommandContext<CommandSourceStack> context) {
     CommandSender sender = context.getSource().getSender();
-    List<Landmark> landmarks =
-        landmarkService.allVisible(sender.hasPermission("echoes.admin.landmark.hidden"));
+    List<Landmark> landmarks = landmarkService.allVisible(sender.hasPermission("echoes.admin"));
     if (landmarks.isEmpty()) {
       MessageUtil.send(sender, config, "&7No landmarks are recorded.");
       return SINGLE_SUCCESS;
@@ -1015,6 +1017,6 @@ public final class AdminCommand {
 
   private static boolean hasAdminPermission(CommandSourceStack source, String permission) {
     CommandSender sender = source.getSender();
-    return sender.hasPermission("echoes.admin") || sender.hasPermission(permission);
+    return sender.hasPermission("echoes.admin");
   }
 }
