@@ -2,7 +2,7 @@
 name: "Echoes"
 version: "@version@"
 main: "com.null_codes.echoes.EchoesPlugin"
-api-version: "26.1"
+api-version: "1.21.11"
 author: "Null_Codes"
 description: "Atmospheric world memory echoes"
 website: "https://github.com/Null-Codes/echoes"
