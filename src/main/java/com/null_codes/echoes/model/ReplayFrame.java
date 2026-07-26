@@ -1,5 +1,7 @@
 package com.null_codes.echoes.model;
 
+import com.null_codes.echoes.replay.ReplayAction;
+import com.null_codes.echoes.replay.ReplayEntitySnapshot;
 import com.null_codes.echoes.replay.ReplayItemDrop;
 import java.util.Arrays;
 import java.util.List;
@@ -27,7 +29,10 @@ public record ReplayFrame(
     ItemStack mainHand,
     ItemStack offHand,
     ItemStack[] armor,
-    List<ReplayItemDrop> droppedItems) {
+    List<ReplayItemDrop> droppedItems,
+    long recordedTick,
+    List<ReplayEntitySnapshot> entities,
+    List<ReplayAction> actions) {
 
   public ReplayFrame {
     mainHand = cloneItem(mainHand);
@@ -35,6 +40,12 @@ public record ReplayFrame(
     armor = cloneArmor(armor);
     droppedItems =
         droppedItems == null ? List.of() : droppedItems.stream().map(ReplayItemDrop::copy).toList();
+    if (recordedTick < 0L) {
+      throw new IllegalArgumentException("recordedTick must not be negative");
+    }
+    entities =
+        entities == null ? List.of() : entities.stream().map(ReplayEntitySnapshot::copy).toList();
+    actions = actions == null ? List.of() : List.copyOf(actions);
   }
 
   public ReplayFrame(
@@ -53,14 +64,58 @@ public record ReplayFrame(
       ItemStack[] armor) {
     this(
         worldId, worldName, x, y, z, yaw, pitch, sneaking, sprinting, health, mainHand, offHand,
-        armor, List.of());
+        armor, List.of(), 0L, List.of(), List.of());
+  }
+
+  public ReplayFrame(
+      UUID worldId,
+      String worldName,
+      double x,
+      double y,
+      double z,
+      float yaw,
+      float pitch,
+      boolean sneaking,
+      boolean sprinting,
+      double health,
+      ItemStack mainHand,
+      ItemStack offHand,
+      ItemStack[] armor,
+      List<ReplayItemDrop> droppedItems) {
+    this(
+        worldId,
+        worldName,
+        x,
+        y,
+        z,
+        yaw,
+        pitch,
+        sneaking,
+        sprinting,
+        health,
+        mainHand,
+        offHand,
+        armor,
+        droppedItems,
+        0L,
+        List.of(),
+        List.of());
   }
 
   public static ReplayFrame capture(Player player) {
-    return capture(player, List.of());
+    return capture(player, 0L, List.of(), List.of(), List.of());
   }
 
   public static ReplayFrame capture(Player player, List<ReplayItemDrop> droppedItems) {
+    return capture(player, 0L, List.of(), List.of(), droppedItems);
+  }
+
+  public static ReplayFrame capture(
+      Player player,
+      long recordedTick,
+      List<ReplayEntitySnapshot> entities,
+      List<ReplayAction> actions,
+      List<ReplayItemDrop> droppedItems) {
     Location location = player.getLocation();
     World world = location.getWorld();
     PlayerInventory inventory = player.getInventory();
@@ -78,7 +133,10 @@ public record ReplayFrame(
         inventory.getItemInMainHand(),
         inventory.getItemInOffHand(),
         inventory.getArmorContents(),
-        droppedItems);
+        droppedItems,
+        recordedTick,
+        entities,
+        actions);
   }
 
   public Location toLocation() {
@@ -112,6 +170,11 @@ public record ReplayFrame(
     return droppedItems.stream().map(ReplayItemDrop::copy).toList();
   }
 
+  @Override
+  public List<ReplayEntitySnapshot> entities() {
+    return entities.stream().map(ReplayEntitySnapshot::copy).toList();
+  }
+
   public ReplayFrame copy() {
     return new ReplayFrame(
         worldId,
@@ -127,7 +190,10 @@ public record ReplayFrame(
         mainHand,
         offHand,
         armor,
-        droppedItems);
+        droppedItems,
+        recordedTick,
+        entities,
+        actions);
   }
 
   private static ItemStack cloneItem(ItemStack item) {
@@ -174,6 +240,12 @@ public record ReplayFrame(
         + Arrays.toString(armor)
         + ", droppedItems="
         + droppedItems
+        + ", recordedTick="
+        + recordedTick
+        + ", entities="
+        + entities.size()
+        + ", actions="
+        + actions
         + '}';
   }
 }
