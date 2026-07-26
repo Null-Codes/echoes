@@ -20,7 +20,6 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
-import org.bukkit.event.player.PlayerAdvancementDoneEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
@@ -186,29 +185,6 @@ public final class HistoryCaptureListener implements Listener {
         event.getPlayer().getName() + " explored new ground",
         7.0D,
         Map.of("biome", event.getTo().getBlock().getBiome().getKey().asString()));
-  }
-
-  @EventHandler(priority = EventPriority.MONITOR)
-  public void onAdvancement(PlayerAdvancementDoneEvent event) {
-    String key = event.getAdvancement().getKey().asString();
-    if (isRecipeAdvancementKey(key)) {
-      return;
-    }
-    publish(
-        HistoryEventType.PLAYER_ADVANCEMENT,
-        event.getPlayer().getLocation(),
-        event.getPlayer(),
-        null,
-        key,
-        event.getPlayer().getName() + " completed " + key,
-        30.0D,
-        Map.of());
-  }
-
-  static boolean isRecipeAdvancementKey(String key) {
-    int namespaceSeparator = key.indexOf(':');
-    String path = namespaceSeparator < 0 ? key : key.substring(namespaceSeparator + 1);
-    return path.startsWith("recipes/");
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

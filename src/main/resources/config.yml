@@ -21,7 +21,6 @@ history:
     player_quit: false
     player_death: true
     player_kill: true
-    player_advancement: true
     player_discovery: true
     combat_damage: true
     battle: true
@@ -56,7 +55,6 @@ echoes:
     pvp-attribution-seconds: 10
     minimum-replay-frames: 3
   milestones:
-    advancements: false
     boss-victories: true
     portal-transits: false
     player-departures: false

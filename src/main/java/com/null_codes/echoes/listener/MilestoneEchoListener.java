@@ -13,7 +13,6 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDeathEvent;
-import org.bukkit.event.player.PlayerAdvancementDoneEvent;
 import org.bukkit.event.player.PlayerPortalEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.raid.RaidFinishEvent;
@@ -30,19 +29,6 @@ public final class MilestoneEchoListener implements Listener {
     this.plugin = plugin;
     this.echoes = echoes;
     this.recorder = recorder;
-  }
-
-  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-  public void onAdvancement(PlayerAdvancementDoneEvent event) {
-    String advancement = event.getAdvancement().getKey().asString();
-    if (!enabled("advancements") || MilestoneEchoFactory.isRecipeAdvancement(advancement)) {
-      return;
-    }
-    create(
-        event.getPlayer(),
-        EchoCreationSource.ADVANCEMENT_EVENT,
-        "advancement",
-        Map.of("advancement", advancement));
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

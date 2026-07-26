@@ -16,10 +16,6 @@ import org.bukkit.entity.EntityType;
 final class MilestoneEchoFactory {
   private MilestoneEchoFactory() {}
 
-  static boolean isRecipeAdvancement(String advancementKey) {
-    return advancementKey == null || advancementKey.startsWith("minecraft:recipes/");
-  }
-
   static boolean isSupportedBoss(EntityType entityType) {
     return entityType == EntityType.ENDER_DRAGON
         || entityType == EntityType.WITHER

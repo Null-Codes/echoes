@@ -63,9 +63,7 @@ class MilestoneEchoFactoryTest {
   }
 
   @Test
-  void classifiesRecipesAndSupportedBosses() {
-    assertTrue(MilestoneEchoFactory.isRecipeAdvancement("minecraft:recipes/tools/iron_pickaxe"));
-    assertFalse(MilestoneEchoFactory.isRecipeAdvancement("minecraft:end/kill_dragon"));
+  void classifiesSupportedBosses() {
     assertTrue(MilestoneEchoFactory.isSupportedBoss(EntityType.ENDER_DRAGON));
     assertTrue(MilestoneEchoFactory.isSupportedBoss(EntityType.WARDEN));
     assertFalse(MilestoneEchoFactory.isSupportedBoss(EntityType.ZOMBIE));
