@@ -3,6 +3,8 @@ recording:
   enabled: true
   interval-ticks: 5
   duration-seconds: 15
+  entity-radius-blocks: 24.0
+  max-entities-per-frame: 16
 database:
   file: "echoes.db"
 history:
@@ -115,6 +117,7 @@ replay:
   max-global-sessions: 20
   one-session-per-player: true
   replace-existing-session: true
+  final-hold-ticks: 10
   playback:
     speed: 1.0
   auto-stop-on-disconnect: true

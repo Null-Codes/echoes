@@ -20,6 +20,8 @@ public final class EchoesConfig {
   private boolean recordingEnabled;
   private int recordingIntervalTicks;
   private int recordingDurationSeconds;
+  private double recordingEntityRadius;
+  private int recordingMaxEntitiesPerFrame;
   private String databaseFile;
   private boolean discoveryEnabled;
   private double discoveryRadius;
@@ -41,6 +43,7 @@ public final class EchoesConfig {
   private boolean replayReplaceExistingSession;
   private int replayTicksPerFrame;
   private double replaySpeed;
+  private int replayFinalHoldTicks;
   private boolean replayAutoStopOnDisconnect;
   private boolean replayAutoStopOnWorldChange;
   private boolean replayAllowDeadViewers;
@@ -135,6 +138,10 @@ public final class EchoesConfig {
     recordingEnabled = config.getBoolean("recording.enabled", true);
     recordingIntervalTicks = positiveInt(config, "recording.interval-ticks", 5, 1, 20 * 60);
     recordingDurationSeconds = positiveInt(config, "recording.duration-seconds", 15, 1, 60 * 60);
+    recordingEntityRadius =
+        boundedDouble(config, "recording.entity-radius-blocks", 24.0D, 0.0D, 128.0D);
+    recordingMaxEntitiesPerFrame =
+        positiveInt(config, "recording.max-entities-per-frame", 16, 1, 64);
     databaseFile = validatedDatabaseFile(config.getString("database.file", "echoes.db"));
 
     discoveryEnabled = config.getBoolean("discovery.enabled", true);
@@ -164,6 +171,7 @@ public final class EchoesConfig {
         boundedDouble(
             config, firstPath(config, "replay.playback.speed", "replay.speed"), 1.0D, 0.1D, 8.0D);
     replayPlaybackIntervalTicks = replayTicksPerFrame;
+    replayFinalHoldTicks = positiveInt(config, "replay.final-hold-ticks", 10, 1, 200);
     replayAutoStopOnDisconnect = config.getBoolean("replay.auto-stop-on-disconnect", true);
     replayAutoStopOnWorldChange = config.getBoolean("replay.auto-stop-on-world-change", true);
     replayAllowDeadViewers = config.getBoolean("replay.allow-dead-viewers", false);
@@ -512,6 +520,27 @@ public final class EchoesConfig {
     return recordingIntervalTicks;
   }
 
+  public int recordingDurationTicks() {
+    return recordingDurationSeconds * 20;
+  }
+
+  public int maxTimelineFrames() {
+    return calculateMaxTimelineFrames(recordingDurationSeconds);
+  }
+
+  public static int calculateMaxTimelineFrames(int durationSeconds) {
+    long ticks = Math.max(1L, (long) durationSeconds * 20L + 1L);
+    return (int) Math.min(HARD_MAX_RECORDED_FRAMES, ticks);
+  }
+
+  public double recordingEntityRadius() {
+    return recordingEntityRadius;
+  }
+
+  public int recordingMaxEntitiesPerFrame() {
+    return recordingMaxEntitiesPerFrame;
+  }
+
   public String databaseFile() {
     return databaseFile;
   }
@@ -594,6 +623,10 @@ public final class EchoesConfig {
 
   public double replaySpeed() {
     return replaySpeed;
+  }
+
+  public int replayFinalHoldTicks() {
+    return replayFinalHoldTicks;
   }
 
   public boolean replayAutoStopOnDisconnect() {
