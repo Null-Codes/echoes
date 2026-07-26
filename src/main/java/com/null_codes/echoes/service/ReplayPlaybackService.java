@@ -4,13 +4,19 @@ import com.null_codes.echoes.api.EchoesReplayApi;
 import com.null_codes.echoes.config.EchoesConfig;
 import com.null_codes.echoes.model.Echo;
 import com.null_codes.echoes.model.ReplayFrame;
+import com.null_codes.echoes.replay.ReplayAction;
+import com.null_codes.echoes.replay.ReplayActionType;
 import com.null_codes.echoes.replay.ReplayCancellationReason;
+import com.null_codes.echoes.replay.ReplayEntitySnapshot;
 import com.null_codes.echoes.replay.ReplayEquipmentSnapshot;
+import com.null_codes.echoes.replay.ReplayFinalHold;
 import com.null_codes.echoes.replay.ReplayInterpolator;
 import com.null_codes.echoes.replay.ReplayItemDrop;
 import com.null_codes.echoes.replay.ReplayPlaybackSettings;
 import com.null_codes.echoes.replay.ReplayPlaybackState;
 import com.null_codes.echoes.replay.ReplayStartResult;
+import com.null_codes.echoes.replay.ReplayTimeline;
+import com.null_codes.echoes.replay.ReplayTimelineStep;
 import com.null_codes.echoes.replay.event.ReplayCancelEvent;
 import com.null_codes.echoes.replay.event.ReplayFinishEvent;
 import com.null_codes.echoes.replay.event.ReplayFrameEvent;
@@ -18,9 +24,12 @@ import com.null_codes.echoes.replay.event.ReplayStartEvent;
 import com.null_codes.echoes.util.MannequinProfileUtil;
 import com.null_codes.echoes.util.MessageUtil;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
@@ -29,13 +38,15 @@ import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.SoundCategory;
 import org.bukkit.World;
+import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.Item;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -43,6 +54,7 @@ import org.bukkit.event.world.WorldUnloadEvent;
 import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Vector;
 
 public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
   private static final double LABEL_Y_OFFSET = 2.1D;
@@ -100,11 +112,9 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
     try {
       ReplayPlaybackSettings settings =
           new ReplayPlaybackSettings(config.replayTicksPerFrame(), speed);
-      Mannequin mannequin = spawnMannequin(start, firstFrame, echo, viewer);
-      TextDisplay label = spawnLabel(start, echo);
-      List<Entity> entities = new ArrayList<>();
-      entities.add(mannequin);
-      entities.add(label);
+      Mannequin mannequin = spawnSubject(start, firstFrame, echo, viewer);
+      TextDisplay label = spawnLabel(start, echo.victimName(), true);
+      List<Entity> entities = new ArrayList<>(List.of(mannequin, label));
       showOnlyTo(viewer, entities);
 
       UUID sessionId = UUID.randomUUID();
@@ -113,10 +123,12 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
               sessionId,
               viewer.getUniqueId(),
               echo.id(),
+              echo.victimUuid(),
               frames,
               entities,
+              mannequin,
+              label,
               settings,
-              System.currentTimeMillis(),
               completionCallback);
       BukkitTask task = Bukkit.getScheduler().runTaskTimer(plugin, () -> tick(sessionId), 0L, 1L);
       session.attach(task, ReplayEquipmentSnapshot.from(firstFrame));
@@ -141,8 +153,8 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
 
   public void stopEcho(UUID echoId) {
     for (ReplaySession session : List.copyOf(sessions.values())) {
-      if (session.echoId().equals(echoId)) {
-        cancelSession(session.sessionId(), ReplayCancellationReason.ECHO_REMOVED, true);
+      if (session.echoId.equals(echoId)) {
+        cancelSession(session.sessionId, ReplayCancellationReason.ECHO_REMOVED, true);
       }
     }
   }
@@ -159,19 +171,19 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
 
   public boolean pause(UUID playerId) {
     ReplaySession session = sessionForViewer(playerId);
-    if (session == null || session.state() != ReplayPlaybackState.PLAYING) {
+    if (session == null || session.state != ReplayPlaybackState.PLAYING) {
       return false;
     }
-    session.state(ReplayPlaybackState.PAUSED);
+    session.state = ReplayPlaybackState.PAUSED;
     return true;
   }
 
   public boolean resume(UUID playerId) {
     ReplaySession session = sessionForViewer(playerId);
-    if (session == null || session.state() != ReplayPlaybackState.PAUSED) {
+    if (session == null || session.state != ReplayPlaybackState.PAUSED) {
       return false;
     }
-    session.state(ReplayPlaybackState.PLAYING);
+    session.state = ReplayPlaybackState.PLAYING;
     return true;
   }
 
@@ -180,13 +192,13 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
     if (session == null) {
       return false;
     }
-    session.settings(new ReplayPlaybackSettings(config.replayTicksPerFrame(), speed));
+    session.settings = new ReplayPlaybackSettings(config.replayTicksPerFrame(), speed);
     return true;
   }
 
   public ReplayPlaybackState state(UUID playerId) {
     ReplaySession session = sessionForViewer(playerId);
-    return session == null ? ReplayPlaybackState.CANCELLED : session.state();
+    return session == null ? ReplayPlaybackState.CANCELLED : session.state;
   }
 
   private ReplaySession sessionForViewer(UUID playerId) {
@@ -217,10 +229,8 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
   @EventHandler
   public void onJoin(PlayerJoinEvent event) {
     for (ReplaySession session : sessions.values()) {
-      if (!session.viewerId().equals(event.getPlayer().getUniqueId())) {
-        for (Entity entity : session.entities()) {
-          event.getPlayer().hideEntity(plugin, entity);
-        }
+      if (!session.viewerId.equals(event.getPlayer().getUniqueId())) {
+        session.entities.forEach(entity -> event.getPlayer().hideEntity(plugin, entity));
       }
     }
   }
@@ -228,12 +238,11 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
   @EventHandler
   public void onWorldUnload(WorldUnloadEvent event) {
     for (ReplaySession session : List.copyOf(sessions.values())) {
-      boolean inWorld =
-          session.entities().stream()
-              .map(Entity::getWorld)
-              .anyMatch(world -> world.getUID().equals(event.getWorld().getUID()));
-      if (inWorld) {
-        cancelSession(session.sessionId(), ReplayCancellationReason.WORLD_UNLOADED, true);
+      if (session.entities.stream()
+          .filter(Entity::isValid)
+          .map(Entity::getWorld)
+          .anyMatch(world -> world.getUID().equals(event.getWorld().getUID()))) {
+        cancelSession(session.sessionId, ReplayCancellationReason.WORLD_UNLOADED, true);
       }
     }
   }
@@ -270,7 +279,7 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
     if (session == null) {
       return;
     }
-    Player viewer = Bukkit.getPlayer(session.viewerId());
+    Player viewer = Bukkit.getPlayer(session.viewerId);
     try {
       if (viewer == null || !viewer.isOnline()) {
         cancelSession(sessionId, ReplayCancellationReason.VIEWER_DISCONNECTED, true);
@@ -280,21 +289,22 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
         cancelSession(sessionId, ReplayCancellationReason.VIEWER_DEAD, true);
         return;
       }
-      if (session.state() == ReplayPlaybackState.PAUSED) {
+      if (session.state == ReplayPlaybackState.PAUSED) {
         return;
       }
-      if (session.frameCursor() >= session.frames().size() - 1) {
-        finishSession(sessionId);
+      if (session.finalHold != null) {
+        if (session.finalHold.advance()) {
+          finishSession(sessionId);
+        }
         return;
       }
 
-      session.advance();
-      int fromIndex = (int) Math.floor(session.frameCursor());
-      int toIndex = Math.min(fromIndex + 1, session.frames().size() - 1);
-      double progress = session.frameCursor() - fromIndex;
+      ReplayTimelineStep step = session.timeline.advance(session.settings.speed());
       ReplayFrame frame =
           ReplayInterpolator.interpolate(
-              session.frames().get(fromIndex), session.frames().get(toIndex), progress);
+              session.frames.get(step.fromIndex()),
+              session.frames.get(step.toIndex()),
+              step.progress());
       Location location = frame.toLocation();
       if (location == null || location.getWorld() == null) {
         cancelSession(sessionId, ReplayCancellationReason.MISSING_WORLD, true);
@@ -310,7 +320,10 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
         cancelSession(sessionId, ReplayCancellationReason.VIEWER_TOO_FAR, true);
         return;
       }
-      renderFrame(session, viewer, frame, location, fromIndex);
+      renderFrame(session, viewer, frame, location, step);
+      if (step.atEnd()) {
+        session.finalHold = new ReplayFinalHold(config.replayFinalHoldTicks());
+      }
     } catch (RuntimeException exception) {
       plugin
           .getLogger()
@@ -320,23 +333,29 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
   }
 
   private void renderFrame(
-      ReplaySession session, Player viewer, ReplayFrame frame, Location location, int frameIndex) {
-    Mannequin mannequin = session.mannequin();
-    TextDisplay label = session.label();
-    if (mannequin == null || label == null || !mannequin.isValid() || !label.isValid()) {
-      cancelSession(session.sessionId(), ReplayCancellationReason.ERROR, true);
+      ReplaySession session,
+      Player viewer,
+      ReplayFrame frame,
+      Location location,
+      ReplayTimelineStep step) {
+    if (!session.mannequin.isValid() || !session.label.isValid()) {
+      cancelSession(session.sessionId, ReplayCancellationReason.ERROR, true);
       return;
     }
-    mannequin.teleport(location);
-    label.teleport(location.clone().add(0.0D, LABEL_Y_OFFSET, 0.0D));
-    mannequin.setSneaking(frame.sneaking());
+    session.mannequin.teleport(location);
+    session.label.teleport(location.clone().add(0.0D, LABEL_Y_OFFSET, 0.0D));
+    session.mannequin.setSneaking(frame.sneaking());
     ReplayEquipmentSnapshot equipment = ReplayEquipmentSnapshot.from(frame);
-    if (equipment.differsFrom(session.lastEquipment())) {
-      applyEquipment(mannequin, equipment);
-      session.lastEquipment(equipment);
+    if (equipment.differsFrom(session.lastEquipment)) {
+      applyEquipment(session.mannequin, equipment);
+      session.lastEquipment = equipment;
     }
-    renderDroppedItems(session, viewer, frameIndex);
-    if (config.particlesEnabled() && session.tickCount() % particleCadence() == 0) {
+
+    renderParticipants(session, viewer, location.getWorld(), step);
+    renderDroppedItems(session, viewer, step.fromIndex());
+    renderActions(session, viewer, step.actions());
+    session.tickCount++;
+    if (config.particlesEnabled() && session.tickCount % particleCadence() == 0) {
       viewer.spawnParticle(
           parseParticle(config.replayParticle()),
           location.clone().add(0.0D, 1.0D, 0.0D),
@@ -346,7 +365,7 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
           0.22D,
           0.0D);
     }
-    if (config.replayAudioEnabled() && session.tickCount() % 24 == 0) {
+    if (config.replayAudioEnabled() && session.tickCount % 24 == 0) {
       viewer.playSound(
           location,
           soundForTheme(config.particleTheme()),
@@ -355,19 +374,213 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
           config.replayAudioPitch());
     }
     Bukkit.getPluginManager()
-        .callEvent(new ReplayFrameEvent(session.sessionId(), viewer, session.echoId(), frameIndex));
+        .callEvent(
+            new ReplayFrameEvent(session.sessionId, viewer, session.echoId, step.fromIndex()));
+  }
+
+  private void renderParticipants(
+      ReplaySession session, Player viewer, World world, ReplayTimelineStep step) {
+    ReplayFrame from = session.frames.get(step.fromIndex());
+    ReplayFrame to = session.frames.get(step.toIndex());
+    Map<UUID, ReplayEntitySnapshot> fromEntities = indexEntities(from.entities());
+    Map<UUID, ReplayEntitySnapshot> toEntities = indexEntities(to.entities());
+    Set<UUID> ids = new HashSet<>(fromEntities.keySet());
+    ids.addAll(toEntities.keySet());
+    Set<UUID> visible = new HashSet<>();
+    for (UUID id : ids) {
+      ReplayEntitySnapshot first = fromEntities.get(id);
+      ReplayEntitySnapshot second = toEntities.get(id);
+      ReplayEntitySnapshot snapshot;
+      if (first != null && second != null && first.entityType() == second.entityType()) {
+        snapshot = ReplayInterpolator.interpolate(first, second, step.progress());
+      } else if (first != null && (second == null && step.progress() < 1.0D)) {
+        snapshot = first;
+      } else if (second != null && step.progress() >= 1.0D) {
+        snapshot = second;
+      } else {
+        continue;
+      }
+      visible.add(id);
+      updateReplica(session, viewer, world, snapshot);
+    }
+    for (UUID id : new HashSet<>(session.replicas.keySet())) {
+      if (!visible.contains(id)) {
+        removeReplica(session, id);
+      }
+    }
+  }
+
+  private Map<UUID, ReplayEntitySnapshot> indexEntities(List<ReplayEntitySnapshot> entities) {
+    Map<UUID, ReplayEntitySnapshot> indexed = new HashMap<>();
+    entities.forEach(entity -> indexed.put(entity.entityId(), entity));
+    return indexed;
+  }
+
+  private void updateReplica(
+      ReplaySession session, Player viewer, World world, ReplayEntitySnapshot snapshot) {
+    Entity replica = session.replicas.get(snapshot.entityId());
+    if (replica == null || !replica.isValid()) {
+      replica = spawnReplica(world, snapshot, viewer);
+      if (replica == null) {
+        return;
+      }
+      session.replicas.put(snapshot.entityId(), replica);
+      session.entities.add(replica);
+      List<Entity> created = new ArrayList<>(List.of(replica));
+      if (snapshot.isPlayer() && config.ghostShowName()) {
+        TextDisplay label = spawnLabel(replica.getLocation(), snapshot.playerName(), false);
+        session.replicaLabels.put(snapshot.entityId(), label);
+        session.entities.add(label);
+        created.add(label);
+      }
+      showOnlyTo(viewer, created);
+    }
+
+    Location location =
+        new Location(
+            world, snapshot.x(), snapshot.y(), snapshot.z(), snapshot.yaw(), snapshot.pitch());
+    replica.teleport(location);
+    replica.setSneaking(snapshot.sneaking());
+    if (replica instanceof LivingEntity living) {
+      living.setSwimming(snapshot.swimming());
+      ReplayEquipmentSnapshot equipment = ReplayEquipmentSnapshot.from(snapshot);
+      if (equipment.differsFrom(session.replicaEquipment.get(snapshot.entityId()))) {
+        applyEquipment(living, equipment);
+        session.replicaEquipment.put(snapshot.entityId(), equipment);
+      }
+    }
+    if (replica instanceof AbstractArrow) {
+      replica.setVelocity(new Vector());
+    }
+    TextDisplay label = session.replicaLabels.get(snapshot.entityId());
+    if (label != null && label.isValid()) {
+      label.teleport(location.clone().add(0.0D, LABEL_Y_OFFSET, 0.0D));
+    }
+  }
+
+  private Entity spawnReplica(World world, ReplayEntitySnapshot snapshot, Player viewer) {
+    Location location =
+        new Location(
+            world, snapshot.x(), snapshot.y(), snapshot.z(), snapshot.yaw(), snapshot.pitch());
+    try {
+      if (snapshot.isPlayer()) {
+        return world.spawn(
+            location,
+            Mannequin.class,
+            mannequin -> {
+              configureReplica(mannequin);
+              mannequin.setImmovable(true);
+              mannequin.setDescription(net.kyori.adventure.text.Component.empty());
+              mannequin.setSkinParts(com.destroystokyo.paper.SkinParts.allParts());
+              MannequinProfileUtil.apply(
+                  plugin, mannequin, snapshot.playerId(), snapshot.playerName(), viewer);
+            });
+      }
+      return world.spawnEntity(
+          location,
+          snapshot.entityType(),
+          CreatureSpawnEvent.SpawnReason.CUSTOM,
+          this::configureReplica);
+    } catch (IllegalArgumentException | IllegalStateException exception) {
+      plugin
+          .getLogger()
+          .log(
+              Level.FINE,
+              "Skipping unsupported replay entity type " + snapshot.entityType() + ".",
+              exception);
+      return null;
+    }
+  }
+
+  private void configureReplica(Entity entity) {
+    entity.setPersistent(false);
+    entity.setVisibleByDefault(false);
+    entity.setGravity(false);
+    entity.setSilent(true);
+    entity.setInvulnerable(true);
+    entity.setGlowing(config.ghostGlowing() || config.ghostTransparency());
+    if (entity instanceof LivingEntity living) {
+      living.setAI(false);
+      living.setCollidable(false);
+      living.setCanPickupItems(false);
+    }
+    if (entity instanceof AbstractArrow arrow) {
+      arrow.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
+      arrow.setLifetimeTicks(Integer.MAX_VALUE);
+    }
+  }
+
+  private void removeReplica(ReplaySession session, UUID id) {
+    Entity replica = session.replicas.remove(id);
+    if (replica != null && replica.isValid()) {
+      replica.remove();
+    }
+    TextDisplay label = session.replicaLabels.remove(id);
+    if (label != null && label.isValid()) {
+      label.remove();
+    }
+    session.replicaEquipment.remove(id);
+  }
+
+  private void renderActions(ReplaySession session, Player viewer, List<ReplayAction> actions) {
+    for (ReplayAction action : actions) {
+      LivingEntity actor = livingActor(session, action.actorEntityId());
+      if (actor == null || !actor.isValid()) {
+        continue;
+      }
+      if (action.type() == ReplayActionType.SWING_MAIN_HAND) {
+        actor.swingMainHand();
+      } else if (action.type() == ReplayActionType.SWING_OFF_HAND) {
+        actor.swingOffHand();
+      } else if (action.type() == ReplayActionType.DAMAGE) {
+        actor.playHurtAnimation(0.0F);
+        if (config.particlesEnabled()) {
+          viewer.spawnParticle(
+              Particle.DAMAGE_INDICATOR,
+              actor.getLocation().add(0.0D, 1.0D, 0.0D),
+              4,
+              0.25D,
+              0.35D,
+              0.25D,
+              0.0D);
+        }
+        if (config.replayAudioEnabled()) {
+          viewer.playSound(
+              actor.getLocation(),
+              "entity.player.hurt",
+              SoundCategory.PLAYERS,
+              config.replayAudioVolume(),
+              config.replayAudioPitch());
+        }
+      } else if (action.type() == ReplayActionType.SHOOT_ARROW && config.replayAudioEnabled()) {
+        viewer.playSound(
+            actor.getLocation(),
+            "entity.arrow.shoot",
+            SoundCategory.PLAYERS,
+            config.replayAudioVolume(),
+            config.replayAudioPitch());
+      }
+    }
+  }
+
+  private LivingEntity livingActor(ReplaySession session, UUID actorId) {
+    if (session.subjectId.equals(actorId)) {
+      return session.mannequin;
+    }
+    Entity entity = session.replicas.get(actorId);
+    return entity instanceof LivingEntity living ? living : null;
   }
 
   private void renderDroppedItems(ReplaySession session, Player viewer, int frameIndex) {
-    int lastFrame = Math.min(frameIndex, session.frames().size() - 1);
-    for (int index = session.lastItemDropFrame() + 1; index <= lastFrame; index++) {
-      ReplayFrame sourceFrame = session.frames().get(index);
+    int lastFrame = Math.min(frameIndex, session.frames.size() - 1);
+    for (int index = session.lastItemDropFrame + 1; index <= lastFrame; index++) {
+      ReplayFrame sourceFrame = session.frames.get(index);
       Location dropLocation = sourceFrame.toLocation();
       if (dropLocation == null || dropLocation.getWorld() == null) {
         continue;
       }
       for (ReplayItemDrop drop : sourceFrame.droppedItems()) {
-        Item item =
+        org.bukkit.entity.Item item =
             dropLocation
                 .getWorld()
                 .dropItem(dropLocation.clone().add(0.0D, 1.2D, 0.0D), drop.item());
@@ -379,35 +592,36 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
         item.setPickupDelay(Integer.MAX_VALUE);
         item.setWillAge(false);
         item.setVelocity(drop.velocity());
-        session.entities().add(item);
+        session.entities.add(item);
         viewer.showEntity(plugin, item);
       }
     }
-    session.lastItemDropFrame(lastFrame);
+    session.lastItemDropFrame = lastFrame;
   }
 
   private void finishSession(UUID sessionId) {
     ReplaySession session = sessions.get(sessionId);
-    Player viewer = session == null ? null : Bukkit.getPlayer(session.viewerId());
+    Player viewer = session == null ? null : Bukkit.getPlayer(session.viewerId);
     cleanup(sessionId, ReplayCancellationReason.COMPLETED);
     if (session != null && viewer != null) {
-      session.state(ReplayPlaybackState.FINISHED);
-      Bukkit.getPluginManager()
-          .callEvent(new ReplayFinishEvent(sessionId, viewer, session.echoId()));
-      session.runCompletionCallback();
+      session.state = ReplayPlaybackState.FINISHED;
+      Bukkit.getPluginManager().callEvent(new ReplayFinishEvent(sessionId, viewer, session.echoId));
+      if (session.completionCallback != null) {
+        session.completionCallback.run();
+      }
     }
   }
 
   private void cancelSession(UUID sessionId, ReplayCancellationReason reason, boolean fireEvent) {
     ReplaySession session = sessions.get(sessionId);
-    Player viewer = session == null ? null : Bukkit.getPlayer(session.viewerId());
+    Player viewer = session == null ? null : Bukkit.getPlayer(session.viewerId);
     cleanup(sessionId, reason);
     if (session != null) {
-      session.state(ReplayPlaybackState.CANCELLED);
-      session.cancellationReason(reason);
+      session.state = ReplayPlaybackState.CANCELLED;
+      session.cancellationReason = reason;
       if (fireEvent && viewer != null) {
         Bukkit.getPluginManager()
-            .callEvent(new ReplayCancelEvent(sessionId, viewer, session.echoId(), reason));
+            .callEvent(new ReplayCancelEvent(sessionId, viewer, session.echoId, reason));
       }
     }
   }
@@ -417,20 +631,19 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
     if (session == null) {
       return;
     }
-    sessionsByViewer.remove(session.viewerId(), sessionId);
-    BukkitTask task = session.task();
-    if (task != null) {
-      task.cancel();
+    sessionsByViewer.remove(session.viewerId, sessionId);
+    if (session.task != null) {
+      session.task.cancel();
     }
-    for (Entity entity : session.entities()) {
+    for (Entity entity : session.entities) {
       if (entity.isValid()) {
         entity.remove();
       }
     }
-    session.cancellationReason(reason);
+    session.cancellationReason = reason;
   }
 
-  private Mannequin spawnMannequin(Location location, ReplayFrame frame, Echo echo, Player viewer) {
+  private Mannequin spawnSubject(Location location, ReplayFrame frame, Echo echo, Player viewer) {
     Mannequin mannequin =
         location
             .getWorld()
@@ -438,19 +651,8 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
                 location,
                 Mannequin.class,
                 entity -> {
-                  entity.setPersistent(false);
-                  entity.setVisibleByDefault(false);
-                  entity.setGravity(false);
-                  entity.setSilent(true);
-                  entity.setInvulnerable(true);
+                  configureReplica(entity);
                   entity.setImmovable(true);
-                  entity.setAI(false);
-                  entity.setCollidable(false);
-                  entity.setCanPickupItems(false);
-                  entity.setGlowing(config.ghostGlowing() || config.ghostTransparency());
-                  // Minecraft entities do not support partial alpha. Invisibility made an
-                  // unarmored mannequin disappear entirely, so transparency uses a ghostly
-                  // outline while keeping the player model visible.
                   entity.setInvisible(false);
                   entity.customName(null);
                   entity.setCustomNameVisible(false);
@@ -463,7 +665,7 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
     return mannequin;
   }
 
-  private TextDisplay spawnLabel(Location location, Echo echo) {
+  private TextDisplay spawnLabel(Location location, String name, boolean subject) {
     return location
         .getWorld()
         .spawn(
@@ -476,31 +678,34 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
               display.setSeeThrough(true);
               display.setShadowed(false);
               display.setTextOpacity((byte) (config.ghostShowName() ? 100 : 0));
+              String label =
+                  subject
+                      ? config
+                          .replayLabelFormat()
+                          .replace("%victim%", name == null ? "unknown" : name)
+                      : "&7" + (name == null ? "unknown" : name);
               display.text(
                   config.ghostShowName()
-                      ? MessageUtil.color(
-                          config.replayLabelFormat().replace("%victim%", echo.victimName()))
+                      ? MessageUtil.color(label)
                       : net.kyori.adventure.text.Component.empty());
             });
   }
 
-  private void applyEquipment(Mannequin mannequin, ReplayEquipmentSnapshot snapshot) {
-    EntityEquipment equipment = mannequin.getEquipment();
+  private void applyEquipment(LivingEntity entity, ReplayEquipmentSnapshot snapshot) {
+    EntityEquipment equipment = entity.getEquipment();
+    if (equipment == null) {
+      return;
+    }
     equipment.setItemInMainHand(snapshot.mainHand());
     equipment.setItemInOffHand(snapshot.offHand());
     equipment.setArmorContents(snapshot.armorContents());
   }
 
-  private void showOnlyTo(Player viewer, List<Entity> entities) {
-    for (Entity entity : entities) {
-      viewer.showEntity(plugin, entity);
-    }
+  private void showOnlyTo(Player viewer, List<? extends Entity> entities) {
+    entities.forEach(entity -> viewer.showEntity(plugin, entity));
     for (Player player : Bukkit.getOnlinePlayers()) {
-      if (player.getUniqueId().equals(viewer.getUniqueId())) {
-        continue;
-      }
-      for (Entity entity : entities) {
-        player.hideEntity(plugin, entity);
+      if (!player.getUniqueId().equals(viewer.getUniqueId())) {
+        entities.forEach(entity -> player.hideEntity(plugin, entity));
       }
     }
   }
@@ -564,35 +769,46 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
     private final UUID sessionId;
     private final UUID viewerId;
     private final UUID echoId;
+    private final UUID subjectId;
     private final List<ReplayFrame> frames;
     private final List<Entity> entities;
-    private ReplayPlaybackSettings settings;
-    private final long startTimestamp;
+    private final Mannequin mannequin;
+    private final TextDisplay label;
+    private final ReplayTimeline timeline;
     private final Runnable completionCallback;
+    private final Map<UUID, Entity> replicas = new HashMap<>();
+    private final Map<UUID, TextDisplay> replicaLabels = new HashMap<>();
+    private final Map<UUID, ReplayEquipmentSnapshot> replicaEquipment = new HashMap<>();
+    private ReplayPlaybackSettings settings;
     private BukkitTask task;
     private ReplayPlaybackState state = ReplayPlaybackState.STARTING;
-    private double frameCursor;
-    private int tickCount;
     private ReplayEquipmentSnapshot lastEquipment;
     private ReplayCancellationReason cancellationReason;
     private int lastItemDropFrame = -1;
+    private ReplayFinalHold finalHold;
+    private int tickCount;
 
     private ReplaySession(
         UUID sessionId,
         UUID viewerId,
         UUID echoId,
+        UUID subjectId,
         List<ReplayFrame> frames,
         List<Entity> entities,
+        Mannequin mannequin,
+        TextDisplay label,
         ReplayPlaybackSettings settings,
-        long startTimestamp,
         Runnable completionCallback) {
       this.sessionId = sessionId;
       this.viewerId = viewerId;
       this.echoId = echoId;
+      this.subjectId = subjectId;
       this.frames = frames;
       this.entities = entities;
+      this.mannequin = mannequin;
+      this.label = label;
       this.settings = settings;
-      this.startTimestamp = startTimestamp;
+      this.timeline = new ReplayTimeline(frames);
       this.completionCallback = completionCallback;
     }
 
@@ -600,100 +816,6 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
       this.task = task;
       this.lastEquipment = initialEquipment;
       this.state = ReplayPlaybackState.PLAYING;
-    }
-
-    private void advance() {
-      frameCursor = Math.min(frames.size() - 1.0D, frameCursor + settings.framesPerTick());
-      tickCount++;
-    }
-
-    private Mannequin mannequin() {
-      return entities.getFirst() instanceof Mannequin mannequin ? mannequin : null;
-    }
-
-    private TextDisplay label() {
-      return entities.size() > 1 && entities.get(1) instanceof TextDisplay label ? label : null;
-    }
-
-    private void runCompletionCallback() {
-      if (completionCallback != null) {
-        completionCallback.run();
-      }
-    }
-
-    private UUID sessionId() {
-      return sessionId;
-    }
-
-    private UUID viewerId() {
-      return viewerId;
-    }
-
-    private UUID echoId() {
-      return echoId;
-    }
-
-    private List<ReplayFrame> frames() {
-      return frames;
-    }
-
-    private List<Entity> entities() {
-      return entities;
-    }
-
-    private BukkitTask task() {
-      return task;
-    }
-
-    private double frameCursor() {
-      return frameCursor;
-    }
-
-    private int tickCount() {
-      return tickCount;
-    }
-
-    private ReplayEquipmentSnapshot lastEquipment() {
-      return lastEquipment;
-    }
-
-    private void lastEquipment(ReplayEquipmentSnapshot lastEquipment) {
-      this.lastEquipment = lastEquipment;
-    }
-
-    private int lastItemDropFrame() {
-      return lastItemDropFrame;
-    }
-
-    private void lastItemDropFrame(int lastItemDropFrame) {
-      this.lastItemDropFrame = lastItemDropFrame;
-    }
-
-    private void state(ReplayPlaybackState state) {
-      this.state = state;
-    }
-
-    private void settings(ReplayPlaybackSettings settings) {
-      this.settings = settings;
-    }
-
-    private void cancellationReason(ReplayCancellationReason cancellationReason) {
-      this.cancellationReason = cancellationReason;
-    }
-
-    @SuppressWarnings("unused")
-    private long startTimestamp() {
-      return startTimestamp;
-    }
-
-    @SuppressWarnings("unused")
-    private ReplayPlaybackState state() {
-      return state;
-    }
-
-    @SuppressWarnings("unused")
-    private ReplayCancellationReason cancellationReason() {
-      return cancellationReason;
     }
   }
 }
