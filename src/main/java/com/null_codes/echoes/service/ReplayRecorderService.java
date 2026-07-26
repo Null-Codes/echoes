@@ -205,7 +205,11 @@ public final class ReplayRecorderService implements Listener {
       return List.of();
     }
     Location origin = subject.getLocation();
-    Map<UUID, Long> relevant = relevantEntities.getOrDefault(subject.getUniqueId(), Map.of());
+    Map<UUID, Long> storedRelevant = relevantEntities.get(subject.getUniqueId());
+    if (storedRelevant != null) {
+      storedRelevant.entrySet().removeIf(entry -> entry.getValue() < tick);
+    }
+    Map<UUID, Long> relevant = storedRelevant == null ? Map.of() : storedRelevant;
     return subject.getWorld().getNearbyEntities(origin, radius, radius, radius).stream()
         .filter(entity -> supported(subject, entity, relevant, tick))
         .sorted(

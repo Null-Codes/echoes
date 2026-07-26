@@ -165,6 +165,7 @@ class ReplayFrameCodecTest {
     out.writeInt(1);
     out.writeLong(0L);
     out.writeLong(0L);
+    out.writeLong(0L);
     out.writeUTF("world");
     out.writeDouble(0D);
     out.writeDouble(0D);

@@ -13,7 +13,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class EchoesConfig {
-  private static final int HARD_MAX_RECORDED_FRAMES = 20_000;
+  private static final int HARD_MAX_RECORDED_FRAMES = 12_000;
   private static final long DAY_MILLIS = TimeUnit.DAYS.toMillis(1L);
 
   private final JavaPlugin plugin;
