@@ -3,6 +3,7 @@ package com.null_codes.echoes.service;
 import com.null_codes.echoes.config.EchoesConfig;
 import com.null_codes.echoes.model.ReplayFrame;
 import com.null_codes.echoes.replay.ReplayAction;
+import com.null_codes.echoes.replay.ReplayActionType;
 import com.null_codes.echoes.replay.ReplayBuffer;
 import com.null_codes.echoes.replay.ReplayEntitySnapshot;
 import com.null_codes.echoes.replay.ReplayItemDrop;
@@ -20,10 +21,15 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
 import org.bukkit.entity.Tameable;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityShootBowEvent;
+import org.bukkit.event.player.PlayerAnimationEvent;
+import org.bukkit.event.player.PlayerAnimationType;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -109,6 +115,31 @@ public final class ReplayRecorderService implements Listener {
         .put(entity.getUniqueId(), until);
   }
 
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  public void onAnimation(PlayerAnimationEvent event) {
+    ReplayActionType type =
+        event.getAnimationType() == PlayerAnimationType.OFF_ARM_SWING
+            ? ReplayActionType.SWING_OFF_HAND
+            : ReplayActionType.SWING_MAIN_HAND;
+    recordAction(type, event.getPlayer(), null);
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  public void onDamage(EntityDamageEvent event) {
+    if (!(event.getEntity() instanceof LivingEntity damaged) || event.getFinalDamage() <= 0.0D) {
+      return;
+    }
+    Entity source = event.getDamageSource().getCausingEntity();
+    recordAction(ReplayActionType.DAMAGE, damaged, source);
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  public void onShootBow(EntityShootBowEvent event) {
+    if (event.getProjectile() instanceof AbstractArrow arrow) {
+      recordAction(ReplayActionType.SHOOT_ARROW, event.getEntity(), arrow);
+    }
+  }
+
   @EventHandler
   public void onJoin(PlayerJoinEvent event) {
     if (canRecord(event.getPlayer())) {
@@ -126,6 +157,32 @@ public final class ReplayRecorderService implements Listener {
     UUID playerId = event.getPlayer().getUniqueId();
     buffers.remove(playerId);
     relevantEntities.remove(playerId);
+  }
+
+  private void recordAction(ReplayActionType type, Entity actor, Entity target) {
+    if (!config.recordingEnabled() || actor.getWorld() == null) {
+      return;
+    }
+    long tick = Bukkit.getCurrentTick();
+    Location location = actor.getLocation();
+    double radiusSquared = config.recordingEntityRadius() * config.recordingEntityRadius();
+    ReplayAction action =
+        new ReplayAction(
+            tick, type, actor.getUniqueId(), target == null ? null : target.getUniqueId());
+    for (Player observer : Bukkit.getOnlinePlayers()) {
+      if (!canRecord(observer)
+          || !observer.getWorld().equals(actor.getWorld())
+          || observer.getLocation().distanceSquared(location) > radiusSquared) {
+        continue;
+      }
+      markRelevant(observer, actor);
+      markRelevant(observer, target);
+      if (target instanceof Projectile projectile
+          && projectile.getShooter() instanceof Entity shooter) {
+        markRelevant(observer, shooter);
+      }
+      captureNow(observer, List.of(action), List.of());
+    }
   }
 
   private void recordOnlinePlayers() {
