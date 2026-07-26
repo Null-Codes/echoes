@@ -9,6 +9,7 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
+import org.bukkit.entity.EntityType;
 import org.junit.jupiter.api.Test;
 
 class ReplayFrameCodecTest {
@@ -41,6 +42,61 @@ class ReplayFrameCodecTest {
     assertEquals(frame.sneaking(), decoded.getFirst().sneaking());
     assertEquals(frame.health(), decoded.getFirst().health());
     assertEquals(List.of(), decoded.getFirst().droppedItems());
+  }
+
+  @Test
+  void roundTripsTimedEntitiesAndActions() throws Exception {
+    UUID entityId = UUID.randomUUID();
+    ReplayEntitySnapshot entity =
+        new ReplayEntitySnapshot(
+            entityId,
+            EntityType.ZOMBIE,
+            null,
+            null,
+            3.0D,
+            65.0D,
+            4.0D,
+            90.0F,
+            5.0F,
+            false,
+            false,
+            false,
+            12.0D,
+            null,
+            null,
+            null,
+            0.1D,
+            0.0D,
+            -0.2D);
+    ReplayAction action =
+        new ReplayAction(25L, ReplayActionType.DAMAGE, entityId, UUID.randomUUID());
+    ReplayFrame frame =
+        new ReplayFrame(
+            UUID.randomUUID(),
+            "world",
+            1.0D,
+            64.0D,
+            2.0D,
+            0.0F,
+            0.0F,
+            false,
+            false,
+            20.0D,
+            null,
+            null,
+            null,
+            List.of(),
+            25L,
+            List.of(entity),
+            List.of(action));
+
+    ReplayFrame decoded =
+        ReplayFrameCodec.deserialize(ReplayFrameCodec.serialize(List.of(frame))).getFirst();
+
+    assertEquals(25L, decoded.recordedTick());
+    assertEquals(EntityType.ZOMBIE, decoded.entities().getFirst().entityType());
+    assertEquals(entityId, decoded.entities().getFirst().entityId());
+    assertEquals(action, decoded.actions().getFirst());
   }
 
   @Test
