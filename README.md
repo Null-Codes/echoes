@@ -16,9 +16,9 @@ Download the `echoes-<version>.jar` from [GitHub Releases](https://github.com/Nu
 
 ### Echoes: replayable moments
 
-An **echo** is a short, discoverable replay tied to a world location. By default, Echoes records a small rolling buffer of player movement, posture, health, equipment, and dropped items. When a configured creation event occurs, the buffer becomes an echo at that location. Death echoes are enabled by default. Boss-victory and raid-victory echoes are enabled by default. Portal transits and player departures remain opt-in under `echoes.milestones` so a fresh server never becomes noisy.
+An **echo** is a short, discoverable replay tied to a world location. By default, Echoes records a tick-timed rolling scene containing player movement, posture, health, equipment, nearby participants, arrows, combat animations, and dropped items. When a configured creation event occurs, the buffer becomes an echo at that location. Death echoes are enabled by default. Boss-victory and raid-victory echoes are enabled by default. Portal transits and player departures remain opt-in under `echoes.milestones` so a fresh server never becomes noisy.
 
-Players near an echo can feel that something happened there, list nearby echoes, and replay one. Replays are visual only: they do not restore items, repeat damage, alter blocks, or recreate entities. They are a record of a moment, not a simulation with gameplay consequences.
+Players near an echo can feel that something happened there, list nearby echoes, and replay one. Replays use smooth, viewer-only player, mob, projectile, and item replicas. They are visual only: replicas are inert and cannot restore items, repeat damage, alter blocks, collide, run AI, or affect the world. They are a record of a moment, not a simulation with gameplay consequences.
 
 Echoes are classified as PvP, PvE, environmental, milestone, or administrative. The source, reason, damage cause, and relevant attribution are stored as metadata for staff investigation. Expiration, per-chunk density, per-player rate limits, and a global cap keep the system from growing without bound.
 
