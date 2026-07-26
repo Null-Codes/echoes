@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.null_codes.echoes.model.ReplayFrame;
 import java.util.UUID;
+import org.bukkit.entity.EntityType;
 import org.junit.jupiter.api.Test;
 
 class ReplayInterpolatorTest {
@@ -30,9 +31,45 @@ class ReplayInterpolatorTest {
   }
 
   @Test
+  void interpolatesSecondaryEntityTracks() {
+    UUID id = UUID.randomUUID();
+    ReplayEntitySnapshot from = entity(id, 0.0D, 20.0D);
+    ReplayEntitySnapshot to = entity(id, 10.0D, 10.0D);
+
+    ReplayEntitySnapshot midpoint = ReplayInterpolator.interpolate(from, to, 0.5D);
+
+    assertEquals(id, midpoint.entityId());
+    assertEquals(5.0D, midpoint.x());
+    assertEquals(15.0D, midpoint.health());
+  }
+
+  @Test
   void yawInterpolationUsesShortestWrappedPath() {
     assertEquals(-180.0F, ReplayInterpolator.lerpAngle(170.0F, -170.0F, 0.5D));
     assertEquals(0.0F, ReplayInterpolator.lerpAngle(-10.0F, 10.0F, 0.5D));
+  }
+
+  private static ReplayEntitySnapshot entity(UUID id, double x, double health) {
+    return new ReplayEntitySnapshot(
+        id,
+        EntityType.ZOMBIE,
+        null,
+        null,
+        x,
+        64.0D,
+        0.0D,
+        0.0F,
+        0.0F,
+        false,
+        false,
+        false,
+        health,
+        null,
+        null,
+        null,
+        0.0D,
+        0.0D,
+        0.0D);
   }
 
   @Test

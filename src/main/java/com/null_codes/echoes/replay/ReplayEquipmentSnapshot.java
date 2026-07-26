@@ -23,6 +23,17 @@ public record ReplayEquipmentSnapshot(
         frame.offHand());
   }
 
+  public static ReplayEquipmentSnapshot from(ReplayEntitySnapshot entity) {
+    ItemStack[] armor = entity.armor();
+    return new ReplayEquipmentSnapshot(
+        item(armor, 3),
+        item(armor, 2),
+        item(armor, 1),
+        item(armor, 0),
+        entity.mainHand(),
+        entity.offHand());
+  }
+
   public boolean differsFrom(ReplayEquipmentSnapshot other) {
     return other == null
         || !same(helmet, other.helmet)
