@@ -109,7 +109,20 @@ public final class AmbientService {
       if (!discoveryService.hasDiscovered(echo.id(), player.getUniqueId())) {
         discoveryService.markDiscovered(echo.id(), player);
         MessageUtil.sendConfMsg(player, config, "messages.discovery");
+        playDiscoverySound(player, echo);
       }
+    }
+  }
+
+  private void playDiscoverySound(Player player, Echo echo) {
+    if (!config.discoverySoundEnabled()) {
+      return;
+    }
+    Sound sound = parseSound(config.discoverySound());
+    Location location = echo.location().toLocation();
+    if (sound != null && location != null && sameWorld(player.getLocation(), location)) {
+      player.playSound(
+          location, sound, config.discoverySoundVolume(), config.discoverySoundPitch());
     }
   }
 

@@ -34,11 +34,13 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import org.bukkit.Bukkit;
+import org.bukkit.EntityEffect;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.SoundCategory;
 import org.bukkit.World;
 import org.bukkit.entity.AbstractArrow;
+import org.bukkit.entity.Boss;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mannequin;
@@ -58,6 +60,7 @@ import org.bukkit.util.Vector;
 
 public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
   private static final double LABEL_Y_OFFSET = 2.1D;
+  private static final int DEATH_ANIMATION_TICKS = 20;
 
   private final JavaPlugin plugin;
   private final EchoesConfig config;
@@ -322,7 +325,11 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
       }
       renderFrame(session, viewer, frame, location, step);
       if (step.atEnd()) {
-        session.finalHold = new ReplayFinalHold(config.replayFinalHoldTicks());
+        int holdTicks =
+            session.deathAnimationPlayed
+                ? Math.max(config.replayFinalHoldTicks(), DEATH_ANIMATION_TICKS)
+                : config.replayFinalHoldTicks();
+        session.finalHold = new ReplayFinalHold(holdTicks);
       }
     } catch (RuntimeException exception) {
       plugin
@@ -504,6 +511,9 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
       living.setCollidable(false);
       living.setCanPickupItems(false);
     }
+    if (entity instanceof Boss boss) {
+      boss.getBossBar().setVisible(false);
+    }
     if (entity instanceof AbstractArrow arrow) {
       arrow.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
       arrow.setLifetimeTicks(Integer.MAX_VALUE);
@@ -552,6 +562,9 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
               config.replayAudioVolume(),
               config.replayAudioPitch());
         }
+      } else if (action.type() == ReplayActionType.DEATH) {
+        actor.playEffect(EntityEffect.DEATH);
+        session.deathAnimationPlayed = true;
       } else if (action.type() == ReplayActionType.SHOOT_ARROW && config.replayAudioEnabled()) {
         viewer.playSound(
             actor.getLocation(),
@@ -786,6 +799,7 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
     private ReplayCancellationReason cancellationReason;
     private int lastItemDropFrame = -1;
     private ReplayFinalHold finalHold;
+    private boolean deathAnimationPlayed;
     private int tickCount;
 
     private ReplaySession(

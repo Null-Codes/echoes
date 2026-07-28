@@ -26,11 +26,13 @@ class HistorySettingsTest {
     YamlConfiguration config = new YamlConfiguration();
     config.set("history.enabled-types.block_place", true);
     config.set("history.enabled-types.block_break", false);
+    config.set("history.enabled-types.explosion", true);
 
     HistorySettings settings = HistorySettings.from(config);
 
     assertTrue(settings.records(HistoryEventType.BLOCK_PLACE));
     assertFalse(settings.records(HistoryEventType.BLOCK_BREAK));
+    assertFalse(settings.records(HistoryEventType.EXPLOSION));
     assertFalse(settings.records(HistoryEventType.CUSTOM));
   }
 }

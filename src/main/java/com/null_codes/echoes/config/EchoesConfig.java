@@ -26,6 +26,10 @@ public final class EchoesConfig {
   private boolean discoveryEnabled;
   private double discoveryRadius;
   private int discoveryCheckIntervalTicks;
+  private boolean discoverySoundEnabled;
+  private String discoverySound;
+  private float discoverySoundVolume;
+  private float discoverySoundPitch;
   private boolean ambientEnabled;
   private int ambientIntervalTicks;
   private double ambientRadius;
@@ -148,6 +152,15 @@ public final class EchoesConfig {
     discoveryRadius = boundedDouble(config, "discovery.radius-blocks", 24.0D, 0.0D, 512.0D);
     discoveryCheckIntervalTicks =
         positiveInt(config, "discovery.check-interval-ticks", 40, 1, 20 * 60);
+    discoverySoundEnabled = config.getBoolean("discovery.sound.enabled", true);
+    discoverySound =
+        nonBlank(
+            config.getString("discovery.sound.name"),
+            "block.amethyst_block.chime",
+            "discovery.sound.name");
+    discoverySoundVolume =
+        (float) boundedDouble(config, "discovery.sound.volume", 0.65D, 0.0D, 10.0D);
+    discoverySoundPitch = (float) boundedDouble(config, "discovery.sound.pitch", 1.2D, 0.1D, 2.0D);
 
     ambientEnabled = config.getBoolean("ambient.enabled", true);
     ambientIntervalTicks = positiveInt(config, "ambient.interval-ticks", 100, 1, 20 * 60 * 10);
@@ -555,6 +568,22 @@ public final class EchoesConfig {
 
   public int discoveryCheckIntervalTicks() {
     return discoveryCheckIntervalTicks;
+  }
+
+  public boolean discoverySoundEnabled() {
+    return discoverySoundEnabled;
+  }
+
+  public String discoverySound() {
+    return discoverySound;
+  }
+
+  public float discoverySoundVolume() {
+    return discoverySoundVolume;
+  }
+
+  public float discoverySoundPitch() {
+    return discoverySoundPitch;
   }
 
   public boolean ambientEnabled() {

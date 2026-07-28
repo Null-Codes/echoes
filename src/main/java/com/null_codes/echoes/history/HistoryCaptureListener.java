@@ -18,7 +18,6 @@ import org.bukkit.event.block.BlockIgniteEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
-import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -86,19 +85,6 @@ public final class HistoryCaptureListener implements Listener {
         "Fire destroyed " + event.getBlock().getType().name().toLowerCase(),
         12.0D,
         Map.of());
-  }
-
-  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-  public void onExplosion(EntityExplodeEvent event) {
-    publish(
-        HistoryEventType.EXPLOSION,
-        event.getLocation(),
-        playerResponsible(event.getEntity()),
-        null,
-        event.getEntityType().getKey().asString(),
-        "An explosion affected " + event.blockList().size() + " block(s)",
-        Math.min(90.0D, 25.0D + event.blockList().size()),
-        Map.of("blocks", Integer.toString(event.blockList().size())));
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

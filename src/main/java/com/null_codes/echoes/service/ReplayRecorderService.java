@@ -27,6 +27,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.player.PlayerAnimationEvent;
 import org.bukkit.event.player.PlayerAnimationType;
@@ -131,6 +132,11 @@ public final class ReplayRecorderService implements Listener {
     }
     Entity source = event.getDamageSource().getCausingEntity();
     recordAction(ReplayActionType.DAMAGE, damaged, source);
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR)
+  public void onDeath(EntityDeathEvent event) {
+    recordAction(ReplayActionType.DEATH, event.getEntity(), null);
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

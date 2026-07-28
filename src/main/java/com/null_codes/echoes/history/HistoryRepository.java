@@ -294,8 +294,9 @@ public final class HistoryRepository {
   }
 
   private QuerySql buildWhere(HistoryQuery query) {
-    StringBuilder sql = new StringBuilder("WHERE 1 = 1");
+    StringBuilder sql = new StringBuilder("WHERE type <> ?");
     List<Object> parameters = new ArrayList<>();
+    parameters.add(HistoryEventType.EXPLOSION.name());
     if (!query.types().isEmpty()) {
       sql.append(" AND type IN (");
       sql.append(String.join(",", java.util.Collections.nCopies(query.types().size(), "?")));

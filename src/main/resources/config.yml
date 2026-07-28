@@ -14,7 +14,6 @@ history:
     block_break: true
     block_ignite: true
     block_burn: true
-    explosion: true
     container_open: true
     player_interact: false
     player_join: false
@@ -82,6 +81,11 @@ discovery:
   enabled: true
   radius-blocks: 24.0
   check-interval-ticks: 40
+  sound:
+    enabled: true
+    name: "block.amethyst_block.chime"
+    volume: 0.65
+    pitch: 1.2
 ambient:
   enabled: true
   interval-ticks: 100

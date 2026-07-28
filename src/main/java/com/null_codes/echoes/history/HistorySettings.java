@@ -52,7 +52,7 @@ public record HistorySettings(
   }
 
   public boolean records(HistoryEventType type) {
-    return enabled && enabledTypes.contains(type);
+    return enabled && type != HistoryEventType.EXPLOSION && enabledTypes.contains(type);
   }
 
   private static int clamp(int value, int minimum, int maximum) {
