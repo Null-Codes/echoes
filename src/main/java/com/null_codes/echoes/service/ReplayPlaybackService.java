@@ -46,6 +46,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Pose;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -450,7 +451,7 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
     replica.teleport(location);
     replica.setSneaking(snapshot.sneaking());
     if (replica instanceof LivingEntity living) {
-      living.setSwimming(snapshot.swimming());
+      if (snapshot.swimming()) living.setPose(Pose.SWIMMING);
       ReplayEquipmentSnapshot equipment = ReplayEquipmentSnapshot.from(snapshot);
       if (equipment.differsFrom(session.replicaEquipment.get(snapshot.entityId()))) {
         applyEquipment(living, equipment);
