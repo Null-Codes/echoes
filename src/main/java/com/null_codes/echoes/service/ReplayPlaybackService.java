@@ -563,7 +563,7 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
               config.replayAudioPitch());
         }
       } else if (action.type() == ReplayActionType.DEATH) {
-        actor.playEffect(EntityEffect.DEATH);
+        actor.playEffect(EntityEffect.ENTITY_DEATH);
         session.deathAnimationPlayed = true;
       } else if (action.type() == ReplayActionType.SHOOT_ARROW && config.replayAudioEnabled()) {
         viewer.playSound(
