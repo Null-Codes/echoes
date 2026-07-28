@@ -39,6 +39,7 @@ import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.SoundCategory;
 import org.bukkit.World;
+import org.bukkit.boss.BossBar;
 import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Boss;
 import org.bukkit.entity.Entity;
@@ -512,7 +513,8 @@ public final class ReplayPlaybackService implements Listener, EchoesReplayApi {
       living.setCanPickupItems(false);
     }
     if (entity instanceof Boss boss) {
-      boss.getBossBar().setVisible(false);
+      BossBar bossBar = boss.getBossBar();
+      if (bossBar != null) bossBar.setVisible(false);
     }
     if (entity instanceof AbstractArrow arrow) {
       arrow.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
