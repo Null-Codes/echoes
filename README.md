@@ -6,7 +6,7 @@ Instead of treating a death, battle, discovery, or well-travelled place as a mom
 
 ## Requirements and installation
 
-- **Server:** Paper `26.1.2`
+- **Server:** Paper `26.1.2` or newer.
 - **Java:** 25
 - **Storage:** SQLite is bundled in the release JAR; no external database or dependency plugin is required.
 
